@@ -14,8 +14,14 @@ results/*_mock_*/
 
 # Assignment 4 app: session records (runtime data) and the label-vector cache (rebuilt in ~2 min)
 app/sessions/
-app/.cache_label_vecs_*.npy
+# app/.cache_label_vecs_*.npy is committed: the public demo would otherwise rebuild it (~2 min) on first use
 
 # Streamlit agent skills (environment-specific symlinks from `streamlit skills`)
 .agents/skills/developing-with-streamlit
 .claude/skills/developing-with-streamlit
+
+# Streamlit secrets (the DeepSeek key) live only in the host settings, never in the repo
+.streamlit/secrets.toml
+
+# Answer key for testers: never push it, testers could read it on GitHub
+docs/hardening/tester-packets/key.json

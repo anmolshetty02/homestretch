@@ -33,7 +33,7 @@ try:
     sid = "mcp-selfcheck"
     cab = [{"id": "cab-1", "name": "Metoprolol Tartrate", "strength": "25 mg", "directions": "twice daily"}]
     out = run_turn(sid, cabinet=cab)
-    assert out["final"]["by"] == "Prompt B v8", out["trace"]
+    assert out["final"]["by"].startswith("Prompt B v"), out["trace"]
     assert tools.get_session_memory(sid)["cabinet_diff"], "cabinet flags were not saved through the MCP write tool"
     out = run_turn(sid, "Does the water pill make her lose potassium?")
     assert any(t["step"] == "tools" and "search_drug_label: ok" in t["detail"] for t in out["trace"]), out["trace"]

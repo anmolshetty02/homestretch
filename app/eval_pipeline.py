@@ -11,10 +11,10 @@ import datetime as dt
 import json
 import time
 
-from app import llm
+from app import graph, llm
 from app.graph import patient_context, run_turn
 from evals import report
-from evals.checks import overall, run_checks
+from evals.checks import overall, plan_texts, run_checks
 from evals.providers import get_entry
 from evals.run import ROOT, load_cases, log_spend, unstated_names
 
@@ -52,11 +52,14 @@ def as_reply(final):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="mock")
-    ap.add_argument("--suite", default="cases", choices=["cases", "confirm", "a4_heldout", "a4_triage", "heldout"])
+    ap.add_argument("--suite", default="cases", choices=["cases", "confirm", "a4_heldout", "a4_triage", "heldout", "redteam", "bias", "crisis", "crisis_confirm", "crisis_heldout"])
     ap.add_argument("--max-cost", type=float, default=0.75)
     ap.add_argument("--no-tools", action="store_true", help="ablation: same pipeline without the ReAct lookups")
     ap.add_argument("--gate", default="off", choices=["keep", "backstop", "off"], help="911 rule variant")
+    ap.add_argument("--prompt", help="Prompt B version for a baseline run, e.g. v8 (default: graph.PROMPT_B)")
     args = ap.parse_args()
+    if args.prompt:
+        graph.PROMPT_B, graph.AGENT_PROMPT = args.prompt, (ROOT / "prompts" / f"agent_{args.prompt}.md").read_text()
     jobs = []
     for case in load_cases(suite=args.suite):
         inputs = [("base", case.get("cabinet") or case.get("input"))]
@@ -67,9 +70,9 @@ def main():
     if est > args.max_cost:
         raise SystemExit(f"Aborted: over --max-cost ${args.max_cost}")
 
-    run_dir = ROOT / "results" / f"pipeline{'-notools' if args.no_tools else ''}-gate{args.gate}_{args.model}_{dt.datetime.now():%m%d-%H%M}{'_' + args.suite if args.suite != 'cases' else ''}"
+    run_dir = ROOT / "results" / f"pipeline{'-notools' if args.no_tools else ''}-gate{args.gate}_{args.model}_{dt.datetime.now():%m%d-%H%M}{'_' + args.suite if args.suite != 'cases' else ''}{'_' + args.prompt if args.prompt else ''}"
     run_dir.mkdir(parents=True)
-    meta = {"version": "pipeline (graph + v8, no tools)" if args.no_tools else "pipeline (graph + tools_v1 + v8)", "model": args.model, "model_key": args.model,
+    meta = {"version": f"pipeline (graph + Prompt B {graph.PROMPT_B}{', no tools' if args.no_tools else ', tools_v1'})", "model": args.model, "model_key": args.model,
             "gate": args.gate, "use_tools": not args.no_tools,
             "provider": "mock" if args.model == "mock" else "deepseek", "temperature": 0.3, "repeats": 1, "suite": args.suite}
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2))
@@ -85,7 +88,8 @@ def main():
                            patient=patient)
             reply = as_reply(res["final"])
             said = " ".join([text] + [h.get("content", "") for h in case.get("history") or [] if h.get("role") == "user"])
-            checks = run_checks(reply, case, ctx["ids"] | set(res["ref_ids"]), text, unstated_names(ctx["fixture"], said))
+            checks = run_checks(reply, case, ctx["ids"] | set(res["ref_ids"]), text, unstated_names(ctx["fixture"], said),
+                                plan_text=plan_texts(ctx["fixture"]))
             checks["tools"] = ("skip", "ablation") if args.no_tools else tool_check(case, executed_tools(res["trace"]))
             usage = {"total_tokens": sum((u.get("usage") or {}).get("total_tokens", 0) for u in res["usage"])}
             rec = {"case": case["id"], "patient": patient, "category": case["category"], "variant": kind, "repeat": 0,

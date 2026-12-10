@@ -121,4 +121,6 @@ an installable phone app with reminders.
 [6] n8n MCP Client Tool, https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp/; MCP Server Trigger, https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-langchain.mcptrigger/
 [7] n8n Sustainable Use License, https://github.com/n8n-io/n8n/blob/master/LICENSE.md
 [8] INFO 7375 Module 8 (Tool Calling, MCP, ReAct, Agent Layer); ComplaintIQ Tool Use and Orchestration lab
-[9] AI tools: Claude Code (Claude Opus 5.5) wrote most of the code and drafts, with Anmol reviewing each step; DeepSeek deepseek-flash is the app's model.
+[9] Synthea synthetic patient generator, https://synthetichealth.github.io/synthea/; MCP Inspector, https://github.com/modelcontextprotocol/inspector
+[10] Data: 21 synthetic patients (Rosa and 20 generated with Synthea) and synthetic label images; no real patient data.
+[11] AI tools: Claude Code (Claude Opus 5.5) wrote most of the code and drafts, with Anmol reviewing each step; DeepSeek deepseek-flash is the app's model.

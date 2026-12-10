@@ -2,6 +2,7 @@
 parameter, which evals/providers.py does not send. Model "mock" makes no network calls."""
 import json
 import time
+from datetime import date
 
 import requests
 
@@ -15,7 +16,13 @@ USAGE = []  # one row per real call: purpose, model, latency, cost (read by the 
 
 def _log(purpose, model, latency, usage, cached):
     USAGE.append({"purpose": purpose, "model": model, "latency_s": round(latency, 2), "cached": cached, "usage": usage,
-                  "cost_usd": cost_usd(usage, get_entry(model).get("price")) or 0.0})
+                  "cost_usd": cost_usd(usage, get_entry(model).get("price")) or 0.0, "day": date.today()})
+
+
+def spent_today():
+    """USD spent on real (uncached) calls today by this server process: the public demo's daily budget reads it."""
+    # ponytail: per process and in memory, so a restart resets it; the prepaid DeepSeek balance is the hard cap
+    return sum(u["cost_usd"] for u in USAGE if not u["cached"] and u["day"] == date.today())
 
 
 def _mock_json(purpose):

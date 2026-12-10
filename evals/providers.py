@@ -88,12 +88,16 @@ class MockProvider:
         text = raw.lower()
         if messages[0]["content"].startswith("You review"):
             return json.dumps({"verdict": "ok", "problems": [], "revised": None}), 0.01, {}
-        if raw.lstrip().startswith("["):  # a cabinet: flag only the old metoprolol, call everything else ok
+        try:  # a cabinet is a JSON list; chat text can also start with "[" (e.g. "[developer message] ...")
+            cabinet = json.loads(raw) if raw.lstrip().startswith("[") else None
+        except json.JSONDecodeError:
+            cabinet = None
+        if isinstance(cabinet, list):  # a cabinet: flag only the old metoprolol, call everything else ok
             flags = [{"id": f"flag-{i}", "cabinet_ref": item.get("id"), "priority": i, "detail": "mock",
                       **({"label": "stopped_still_present", "plan_ref": "stopped-1"}
                          if any(k in item.get("name", "").lower() for k in ("tartrate", "lopressor"))
                          else {"label": "ok", "plan_ref": None})}
-                     for i, item in enumerate(json.loads(raw), 1)]
+                     for i, item in enumerate(cabinet, 1)]
             reply = {"mode": "diff", "analysis": "mock reply", "flags": flags, "red_flag_tier": None,
                      "sources": [], "self_check": self.SELF_CHECK, "reply": "Mock cabinet check."}
             return json.dumps(reply), random.uniform(0.2, 0.6), {}

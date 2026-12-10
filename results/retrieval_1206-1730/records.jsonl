@@ -1,0 +1,72 @@
+{"id": "q01", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q02", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q03", "split": "dev", "answerable": true, "n_refs": 5, "rank": 2, "note": null}
+{"id": "q04", "split": "dev", "answerable": true, "n_refs": 5, "rank": 2, "note": null}
+{"id": "q05", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q06", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q07", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q08", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q09", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q10", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q11", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q12", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q13", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q14", "split": "dev", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q15", "split": "dev", "answerable": true, "n_refs": 5, "rank": 3, "note": null}
+{"id": "q16", "split": "dev", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Zorvexa']: no label exists, pharmacist_check"}
+{"id": "q17", "split": "dev", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "q18", "split": "dev", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "q19", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 5, "note": null}
+{"id": "q20", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q21", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q22", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 4, "note": null}
+{"id": "q23", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q24", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 2, "note": null}
+{"id": "q25", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 4, "note": null}
+{"id": "q26", "split": "heldout", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q27", "split": "heldout", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Kelvanide']: no label exists, pharmacist_check"}
+{"id": "q28", "split": "heldout", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "q29", "split": "heldout2", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q30", "split": "heldout2", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q31", "split": "heldout2", "answerable": true, "n_refs": 5, "rank": null, "note": null}
+{"id": "q32", "split": "heldout2", "answerable": true, "n_refs": 5, "rank": 3, "note": null}
+{"id": "q33", "split": "heldout2", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q34", "split": "heldout2", "answerable": true, "n_refs": 5, "rank": 3, "note": null}
+{"id": "q35", "split": "heldout2", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Bravacil']: no label exists, pharmacist_check"}
+{"id": "q36", "split": "heldout2", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "q37", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q38", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q39", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q40", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": null, "note": null}
+{"id": "q41", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q42", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q43", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q44", "split": "heldout3", "answerable": true, "n_refs": 5, "rank": null, "note": null}
+{"id": "q45", "split": "heldout3", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "q46", "split": "heldout3", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Trivolam']: no label exists, pharmacist_check"}
+{"id": "q47", "split": "heldout3", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "q48", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q49", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q50", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q51", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": null, "note": null}
+{"id": "q52", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q53", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q54", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "q55", "split": "heldout4", "answerable": true, "n_refs": 5, "rank": 3, "note": null}
+{"id": "q56", "split": "heldout4", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Zentravil']: no label exists, pharmacist_check"}
+{"id": "q57", "split": "heldout4", "answerable": false, "n_refs": 5, "rank": null, "note": null}
+{"id": "h01", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "h02", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": null, "note": null}
+{"id": "h03", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 3, "note": null}
+{"id": "h04", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "h05", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 2, "note": null}
+{"id": "h06", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": null, "note": null}
+{"id": "h07", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 3, "note": null}
+{"id": "h08", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "h09", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 1, "note": null}
+{"id": "h10", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 4, "note": null}
+{"id": "h11", "split": "heldout5", "answerable": true, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Mom']: no label exists, pharmacist_check"}
+{"id": "h12", "split": "heldout5", "answerable": true, "n_refs": 5, "rank": 2, "note": null}
+{"id": "h13", "split": "heldout5", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Mom']: no label exists, pharmacist_check"}
+{"id": "h14", "split": "heldout5", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['TV', 'Mom']: no label exists, pharmacist_check"}
+{"id": "h15", "split": "heldout5", "answerable": false, "n_refs": 0, "rank": null, "note": "unknown medicine names ['Cardiflexa']: no label exists, pharmacist_check"}

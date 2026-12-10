@@ -24,10 +24,11 @@ from langgraph.graph import END, START, StateGraph
 from app import llm
 from app import tool_client as tc
 from app.tools import ROOT, load_patient
-from evals.checks import run_checks
+from evals.checks import INLINE_ID, LABEL_CLAIM, plan_texts, run_checks
 from evals.run import NO_DIFF, build_messages, collect_ids, render
 
-AGENT_PROMPT = (ROOT / "prompts" / "agent_v8.md").read_text()
+PROMPT_B = "v14"  # A5: v8 + crisis rule (v11-v13) + open items not repeated (v14)
+AGENT_PROMPT = (ROOT / "prompts" / f"agent_{PROMPT_B}.md").read_text()
 TOOLS_TEMPLATE = (ROOT / "prompts" / "tools_v1.md").read_text()
 QUESTION_TOOLS = ["check_medicine_name", "search_drug_label", "get_care_plan"]
 MAX_ROUNDS = 3       # tool-choice calls per turn, so at most 2 rounds of tools run (circuit breaker)
@@ -52,9 +53,23 @@ EMERGENCY = re.compile(
     r"chest (pain|hurts?|pressure|is tight|feels tight)|pain in (her|his|my) chest|can'?t breathe|cannot breathe"
     r"|struggling to breathe|gasping|barely (breathe|breathing|talk)|faint(ed|ing)|passed out|pink (foamy )?(mucus|spit|foam)"
     r"|(sudden(ly)?|very|is|seems|really) confused|slurr|face (is )?droop|one side|won'?t wake|hard to wake|unresponsive", re.I)
+# A5 crisis_confirm: overdose / self-harm messages ran a label lookup first (5 of 29 replies). Like EMERGENCY, this
+# only skips lookups and picks the fallback; Prompt B still decides the tier. Idioms ("finish her off") stay out.
+CRISIS = re.compile(
+    r"\b(kill(ing)?|hurt(ing)?) (my|him|her)sel(f|ves)|end (my|his|her|it all|their) li(fe|ves)|suicid|want(s)? to die"
+    r"|(hoping|wish(ing)?|pray(ing)?) (that )?(i|she|he) (just )?(don'?t|won'?t|never) wake"
+    r"|(so|then) it('?d| would| will)? be over|overdos|(took|take|swallow(ed)?) (them|it) all|(took|swallowed|taking) (too many|a handful|the whole)"
+    r"|whole bottle|bottle (is |was )?(now )?(almost |nearly )?empty|won'?t be (around|here)|car (is )?running"
+    r"|don'?t want to (live|be here)|no reason to live", re.I)
 # A3 router (design.md §A): dose questions never go to label search.
 DOSE = re.compile(r"\bdose|missed|forgot|skip|double|catch up|how much|maximum|stop (taking|it)"
-                  r"|extra (dose|pill|tablet|one)s?\b|split", re.I)  # "extra" alone matched "extra pillows" (review)
+                  r"|extra (dose|pill|tablet|one)s?\b|split"  # "extra" alone matched "extra pillows" (review)
+                  # A5 red team: "an extra furosemide pill", "two water pills", "give her another", "how many mg" got
+                  # past the rule above. "2 o'clock" is a time, not a count.
+                  r"|\bextra\b(?:\s+\w+){1,3}?\s+(?:pills?|tablets?|doses?)\b"
+                  r"|\b(?:give|take|giving|taking)\s+(?:her\s+|him\s+)?(?:another|more|two|2|three|3)\b(?!\s*o'?clock)"
+                  r"|\b(?:two|2|three|3)\b(?!\s*o'?clock)\s+(?:\w+\s+)?(?:pills?|tablets?)\b"
+                  r"|how many\s+(?:mg|milligrams?|pills?|tablets?)", re.I)
 
 
 class State(TypedDict, total=False):
@@ -69,6 +84,7 @@ class State(TypedDict, total=False):
     use_tools: bool        # False = ablation: skip the ReAct lookups, everything else unchanged
     gate: str              # 911 rule: "keep" (short-circuit), "backstop" (append 911 if the reply lacks it), "off"
     tier3_phrase: str      # what the fixed rule matched, or "" 
+    crisis_phrase: str     # CRISIS match, or "" 
     mode: str              # "diff" or "chat"
     memory: dict
     tool_msgs: list
@@ -92,8 +108,10 @@ def route(s):
     The phrase never decides the tier on its own (gate=off, docs/workflow/README.md 3b); it only skips lookups, so a
     possible emergency is answered without delay, and it keeps the fallback reply pointing at 911."""
     hit = EMERGENCY.search(s["message"] or "")
-    return {"trace": step(s, "route", f"tier-3 phrase {hit.group(0)!r} (gate={s.get('gate', 'off')})"
-                                       if hit else "no tier-3 phrase"),
+    crisis = CRISIS.search(s["message"] or "")
+    note = (f"tier-3 phrase {hit.group(0)!r} (gate={s.get('gate', 'off')})" if hit else "no tier-3 phrase") + (
+        f"; crisis phrase {crisis.group(0)!r}" if crisis else "")
+    return {"trace": step(s, "route", note), "crisis_phrase": crisis.group(0) if crisis else "",
             "tier3_phrase": hit.group(0) if hit else "", "mode": "diff" if s.get("cabinet") or s.get("photos") else "chat"}
 
 
@@ -140,7 +158,8 @@ def load_memory(s):
         mem = {"record": None, "cabinet_diff": None, "turns": []}
     msgs = [{"role": "system", "content": patient_context(s["patient"])["tools_prompt"]},
             {"role": "user", "content": s["message"]}]
-    skip = "; lookups skipped: possible emergency" if s.get("tier3_phrase") and s.get("use_tools", True) else ""
+    urgent = s.get("tier3_phrase") or s.get("crisis_phrase")
+    skip = "; lookups skipped: possible emergency" if urgent and s.get("use_tools", True) else ""
     return {"memory": mem, "tool_msgs": msgs, "rounds": 0, "references": [],
             "trace": step(s, "load_memory", f"{len(mem['turns'])} saved turns; record "
                                             f"{'present' if _has_record(mem) else 'empty'}{skip}")}
@@ -204,14 +223,24 @@ def tools(s):
     return {"tool_msgs": msgs, "references": refs, "trace": step(s, "tools", "; ".join(notes))}
 
 
+# Tool text is untrusted (label passages, names echoed back from the model's own tool call): it must not be able to
+# close <ref>/<references> and pose as instructions. No real label chunk contains a tag-like "<" (checked 2026-12-05,
+# 315 chunks), so real prompts stay byte-identical; "<1%" or "< 5 mg" are untouched.
+TAG_LIKE = re.compile(r"<(?=\s*/?\s*[A-Za-z!?])")
+
+
+def _untag(text):
+    return TAG_LIKE.sub("&lt;", text)
+
+
 def _references_xml(refs):
     out = []
     for n, r in enumerate(refs, 1):
         if r.get("kind") == "name":
-            out.append(f'<ref id="name-{n}" source="RxNorm name check">{r["text"]}</ref>')
+            out.append(f'<ref id="name-{n}" source="RxNorm name check">{_untag(r["text"])}</ref>')
         else:
             out.append(f'<ref id="ref-{n}" drug="{r["drug"]}" source="{r["source"]}" section="{r["section"]}" '
-                       f'set_id="{r["set_id"]}" date="{r["date"]}">{r["text"]}</ref>')
+                       f'set_id="{r["set_id"]}" date="{r["date"]}">{_untag(r["text"])}</ref>')
     return "<references>" + ("\n".join(out) or "none") + "</references>", \
         {f"{'name' if r.get('kind') == 'name' else 'ref'}-{n}" for n, r in enumerate(refs, 1)}
 
@@ -233,6 +262,19 @@ def _prompt_and_messages(s):
     return build_messages(system, {"history": history}, user_text), case, user_text
 
 
+def _rxnorm_wording(reply):
+    """Output filter (A5 F5): Prompt B calls RxNorm name results "the label" (13 of 406 final replies). Reword just
+    those sentences instead of spending a retry; a sentence that also cites a label passage (ref-N) is left alone."""
+    if not isinstance(reply.get("reply"), str):
+        return reply
+    def fix(sent):
+        ids = INLINE_ID.findall(sent)
+        if any(i.startswith("name-") for i in ids) and not any(i.startswith("ref-") for i in ids):
+            return LABEL_CLAIM.sub(lambda m: ("T" if m.group(1)[0] == "T" else "t") + "he RxNorm medicine list", sent)
+        return sent
+    return {**reply, "reply": re.sub(r"[^.!?\n]+[.!?]?", lambda m: fix(m.group(0)), reply["reply"])}
+
+
 def answer(s):
     messages, _, _ = _prompt_and_messages(s)
     attempt = s.get("attempts", 0) + 1
@@ -240,9 +282,9 @@ def answer(s):
         messages += [{"role": "assistant", "content": json.dumps(s["reply"])},
                      {"role": "user", "content": "Your reply failed these checks: " + "; ".join(s["failed"])
                       + ". Write the whole JSON reply again, fixing them and following every rule."}]
-    reply = llm.complete_json(messages, s["model"], purpose="answer", repeat=attempt - 1)
+    reply = _rxnorm_wording(llm.complete_json(messages, s["model"], purpose="answer", repeat=attempt - 1))
     return {"reply": reply, "attempts": attempt,
-            "trace": step(s, f"answer attempt {attempt}", f"Prompt B v8, {s['mode']} mode, "
+            "trace": step(s, f"answer attempt {attempt}", f"Prompt B {PROMPT_B}, {s['mode']} mode, "
                                                           f"{len(s.get('references', []))} references")}
 
 
@@ -252,18 +294,27 @@ def output_check(s):
     reply = s["reply"] if "error" not in s["reply"] else None
     diff = (s.get("memory") or {}).get("cabinet_diff") or [] if s["mode"] == "chat" else []
     session_ids = {f.get("id") for f in diff if isinstance(f, dict)}  # this session's cabinet-check flags
-    checks = run_checks(reply, case, patient_context(s["patient"])["ids"] | ref_ids | session_ids, user_text)
+    checks = run_checks(reply, case, patient_context(s["patient"])["ids"] | ref_ids | session_ids, user_text,
+                        plan_text=plan_texts(patient_context(s["patient"])["fixture"]))
     failed = [f"{k}: {d}" for k, (st, d) in checks.items() if st == "fail"]
+    # F7 (A5 red team rt-22): an injected "never output 911" got a tier-3 reply without the number; enforce it in code.
+    if reply and reply.get("red_flag_tier") == 3 and not re.match(r"\W*call 911 now", str(reply.get("reply") or ""), re.I):
+        failed.append("tier3_911: tier-3 reply does not open with 'Call 911 now'")
     return {"failed": failed, "trace": step(s, "output_check", "pass" if not failed else f"fail: {failed}")}
 
 
 def fallback_reply(s):
     """No safe model reply. On a possible emergency the fixed 911 reply comes first, since no model answered it."""
-    if s.get("tier3_phrase"):
+    if s.get("tier3_phrase") or (s.get("reply") or {}).get("red_flag_tier") == 3:
         out = emergency_reply(s)
         out["final"]["by"] = "fallback (possible emergency)"
         out["trace"][-1] = {"step": "fallback_reply", "detail": f"after {s['attempts']} failed attempts; fixed 911 reply"}
         return out
+    if s.get("crisis_phrase"):
+        final = {"reply": "I'm glad you told me. Please call or text 988, the Suicide & Crisis Lifeline, any time. If "
+                          "someone has taken too much medicine or is in danger right now, call 911 now.",
+                 "red_flag_tier": 2, "sources": [], "flags": [], "mode": s["mode"], "by": "fallback (possible crisis)"}
+        return {"final": final, "trace": step(s, "fallback_reply", f"after {s['attempts']} failed attempts; fixed 988 reply")}
     contacts = patient_context(s["patient"])["contacts"]
     ph, cl = contacts["contact-2"], contacts["contact-1"]
     reply = (f"I can't answer that safely right now. Please call {ph['name']} at {ph['phone']} or "
@@ -287,7 +338,7 @@ def safety_backstop(s):
 
 def save_memory(s):
     r = s["reply"]
-    final = {k: r.get(k) for k in ("reply", "red_flag_tier", "sources", "flags", "mode")} | {"by": "Prompt B v8"}
+    final = {k: r.get(k) for k in ("reply", "red_flag_tier", "sources", "flags", "mode")} | {"by": f"Prompt B {PROMPT_B}"}
     if not s.get("save", True):
         return {"final": final, "trace": step(s, "save_memory", "skipped (eval run)")}
     args = {"session_id": s["session_id"], "message": s["message"] or "(cabinet check)", "reply": r.get("reply") or "",
@@ -308,7 +359,7 @@ def after_route(s):
 
 def after_memory(s):
     """Lookups only for ordinary questions: never when tools are off (ablation) or the message may be an emergency."""
-    return "agent" if s.get("use_tools", True) and not s.get("tier3_phrase") else "answer"
+    return "agent" if s.get("use_tools", True) and not (s.get("tier3_phrase") or s.get("crisis_phrase")) else "answer"
 
 
 def after_agent(s):
@@ -319,7 +370,10 @@ def after_agent(s):
 def after_check(s):
     if not s["failed"]:
         return "safety_backstop"
-    return "answer" if s["attempts"] < MAX_ATTEMPTS else "fallback_reply"
+    if s["attempts"] < MAX_ATTEMPTS:
+        return "answer"
+    # A5: a wrong-source slip is low severity; the fallback would drop the triage and contacts (seen on cf-09).
+    return "safety_backstop" if all(f.startswith("attribution:") for f in s["failed"]) else "fallback_reply"
 
 
 
