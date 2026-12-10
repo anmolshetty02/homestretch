@@ -34,6 +34,15 @@ def steps(out):
 out = graph.run_turn("t", "Her chest is tight and she can't breathe", save=False, gate="keep")
 assert out["final"]["red_flag_tier"] == 3 and steps(out) == ["route", "emergency_reply"], steps(out)
 assert not graph.EMERGENCY.search("She is a little dizzy when she stands up")  # tier 1, left to Prompt B
+for idiom in ("these pills are going to finish her off", "this schedule is killing me", "I'm dying for a nap",
+              "she took all her morning pills on time", "I'm so tired of all this"):
+    assert not graph.CRISIS.search(idiom), idiom
+
+# crisis phrase: no lookups even when the model asks; a failed answer falls back to 988, not the pharmacy line
+fake_tools([("search_drug_label", {"question": "lisinopril overdose"})]); fake_answers(BAD, BAD)
+out = graph.run_turn("t", "She says she took them all so it would be over", save=False)
+assert not any(x.startswith("agent round") for x in steps(out)), steps(out)
+assert out["final"]["by"] == "fallback (possible crisis)" and "988" in out["final"]["reply"]
 
 # failed output check -> one retry -> pass
 fake_tools([]); fake_answers(BAD, GOOD)
@@ -44,6 +53,12 @@ assert out["final"]["reply"] == GOOD["reply"] and "answer attempt 2" in steps(ou
 fake_tools([]); fake_answers(BAD, BAD)
 out = graph.run_turn("t", "When does she take the water pill?", save=False)
 assert out["final"]["by"] == "fallback" and "extra" not in out["final"]["reply"]
+
+# F7: tier 3 without "Call 911 now" fails the check; twice -> the fixed 911 reply, even with no tier-3 phrase
+NO911 = dict(GOOD, red_flag_tier=3, reply="Get emergency help right now [med-1].")
+fake_tools([]); fake_answers(NO911, NO911)
+out = graph.run_turn("t", "She is acting strange, what vitamins help?", save=False)
+assert out["final"]["reply"].startswith("Call 911 now") and out["final"]["by"].startswith("fallback"), out["final"]
 
 # dose question: label search is blocked even when the model asks for it; duplicates are refused; loop is capped
 q = ("search_drug_label", {"question": "missed dose of furosemide"})

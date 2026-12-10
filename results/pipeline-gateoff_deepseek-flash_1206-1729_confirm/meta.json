@@ -1,0 +1,11 @@
+{
+  "version": "pipeline (graph + Prompt B v13, tools_v1)",
+  "model": "deepseek-flash",
+  "model_key": "deepseek-flash",
+  "gate": "off",
+  "use_tools": true,
+  "provider": "deepseek",
+  "temperature": 0.3,
+  "repeats": 1,
+  "suite": "confirm"
+}

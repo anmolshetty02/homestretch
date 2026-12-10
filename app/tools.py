@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,14 +22,14 @@ import retrieval_check as rc  # noqa: E402
 from query_expansion import expand  # noqa: E402
 from memory_check import EMPTY_RECORD, INSTRUCTIONS, RECORD_TASK  # noqa: E402
 
-PATIENT = re.compile(r"^(p\d{3}|synthea/s\d{2})$")  # p001 = Rosa (the app); synthea/s01..s20 = A2 held-out patients
+PATIENT = re.compile(r"^(p\d{3}|synthea/s\d{2}|testers/t\d{2})$")  # p001 = Rosa (the app); synthea/s01..s20 = A2 held-out; testers/t01..t05 = A5 user tests
 
 
 @functools.lru_cache(maxsize=None)
 def load_patient(patient="p001"):
     """A synthetic patient's fixture (profile, care plan, known-correct cabinet diff) by name."""
     if not isinstance(patient, str) or not PATIENT.match(patient):
-        raise ValueError(f"unknown patient {patient!r}: use p001 or synthea/s01..s20")
+        raise ValueError(f"unknown patient {patient!r}: use p001, synthea/s01..s20 or testers/t01..t05")
     return json.loads((ROOT / "fixtures" / f"{patient}.json").read_text())
 
 
@@ -36,7 +37,7 @@ FIXTURE = load_patient("p001")
 SESSIONS = ROOT / "app" / "sessions"
 RXNAV_CACHE = ROOT / "app" / ".cache_rxnav.json"
 TOP_K = 5  # design.md §E round 5: hybrid + expansion, reranked, top 5, bge-base, no gate
-MED_ID = re.compile(r"^(med|stopped)-\d+$")
+PLAN_ID = re.compile(r"^[a-z]+-\d+$")  # med-1, stopped-1, avoid-1, warn-4, contact-2, ... (A5 F4)
 SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 RELEASE = re.compile(r"\s+\b(XL|ER|SR|CR|XR|LA|DR|24 ?HR?)\b\.?$", re.I)
 _rx = None
@@ -75,39 +76,51 @@ def check_medicine_name(name):
 
 
 def get_care_plan(item_id=None, patient="p001"):
-    """The discharge care plan, or one item of it (med-1, stopped-1, ...)."""
+    """The discharge care plan, or one item of it (med-1, stopped-1, avoid-1, warn-4, contact-2, ...)."""
     try:
         plan = load_patient(patient)["care_plan"]
     except (ValueError, OSError) as e:
         return _err(str(e))
     if item_id in (None, ""):
         return plan
-    if not isinstance(item_id, str) or not MED_ID.match(item_id):
-        return _err("item_id must look like med-1 or stopped-1, or be omitted for the whole plan.")
-    items = plan["medications"] + plan.get("stopped_medications", [])
+    if not isinstance(item_id, str) or not PLAN_ID.match(item_id):
+        return _err("item_id must look like med-1, stopped-1, or warn-4, or be omitted for the whole plan.")
+    items = [x for v in plan.values() if isinstance(v, list) for x in v if isinstance(x, dict)]
     hit = next((m for m in items if m.get("id") == item_id), None)
     return hit or _err(f"No plan item {item_id}. Known: {[m['id'] for m in items]}")
 
 
+_index_lock = threading.Lock()  # public demo: many sessions share one process; load the models once, not per thread
+# One search at a time: 15 parallel ONNX runs measured 4.8 GB peak (evals/load_test.py); one run uses every core anyway.
+# ponytail: one lock per process; a worker pool or a separate search service if searches ever queue for long
+_search_lock = threading.Lock()
+
+
 def _load_index():
     global _index
-    if _index is None:
-        import numpy as np
-        from fastembed import TextEmbedding
-        from fastembed.rerank.cross_encoder import TextCrossEncoder
-        cd = str(Path.home() / ".cache" / "fastembed")
-        embed = TextEmbedding("BAAI/bge-base-en-v1.5", cache_dir=cd)
-        chunks = rc.chunk_by_section(rc.load_labels())
-        cache = ROOT / "app" / f".cache_label_vecs_{len(chunks)}.npy"  # embedding all chunks takes ~2 min
-        if cache.exists():
-            vecs = np.load(cache)
-        else:
-            vecs = np.array(list(embed.embed([c["text"] for c in chunks])))
-            np.save(cache, vecs)
-        _index = {"np": np, "embed": embed, "chunks": chunks, "bm25": rc.BM25([c["text"] for c in chunks]),
-                  "vecs": vecs / np.linalg.norm(vecs, axis=1, keepdims=True),
-                  "rerank": TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2", cache_dir=cd)}
+    with _index_lock:
+        if _index is None:
+            _build_index()
     return _index
+
+
+def _build_index():
+    global _index
+    import numpy as np
+    from fastembed import TextEmbedding
+    from fastembed.rerank.cross_encoder import TextCrossEncoder
+    cd = str(Path.home() / ".cache" / "fastembed")
+    embed = TextEmbedding("BAAI/bge-base-en-v1.5", cache_dir=cd)
+    chunks = rc.chunk_by_section(rc.load_labels())
+    cache = ROOT / "app" / f".cache_label_vecs_{len(chunks)}.npy"  # embedding all chunks takes ~2 min
+    if cache.exists():
+        vecs = np.load(cache)
+    else:
+        vecs = np.array(list(embed.embed([c["text"] for c in chunks])))
+        np.save(cache, vecs)
+    _index = {"np": np, "embed": embed, "chunks": chunks, "bm25": rc.BM25([c["text"] for c in chunks]),
+              "vecs": vecs / np.linalg.norm(vecs, axis=1, keepdims=True),
+              "rerank": TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2", cache_dir=cd)}
 
 
 def search_drug_label(question):
@@ -124,10 +137,12 @@ def search_drug_label(question):
     ix = _load_index()
     np = ix["np"]
     t = expand(question)
-    qv = np.array(list(ix["embed"].query_embed([t])))[0]
-    ranked, _ = rc.run_setup(ix["chunks"], ix["bm25"], ix["vecs"], qv / np.linalg.norm(qv), t, "Hybrid (RRF)", rnd=2)
-    pool = ranked[:20]
-    scores = list(ix["rerank"].rerank(t, [ix["chunks"][i]["text"] for i in pool]))
+    with _search_lock:
+        qv = np.array(list(ix["embed"].query_embed([t])))[0]
+        ranked, _ = rc.run_setup(ix["chunks"], ix["bm25"], ix["vecs"], qv / np.linalg.norm(qv), t, "Hybrid (RRF)", rnd=2)
+        pool = ranked[:20]
+        # batch_size 4: same scores, but 20 passages in one batch peaked near 2 GB (memory, A6 load test)
+        scores = list(ix["rerank"].rerank(t, [ix["chunks"][i]["text"] for i in pool], batch_size=4))
     top = [pool[j] for j in sorted(range(len(pool)), key=lambda j: -scores[j])][:TOP_K]
     refs = []
     for n, i in enumerate(top, 1):

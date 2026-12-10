@@ -23,3 +23,6 @@ blueColor = "#0F5257"
 headingFontSizes = ["1.9rem", "1.3rem", "1.1rem"]
 headingFontWeights = [600, 600, 600]
 paddingTop = "1.5rem"
+
+[server]
+maxUploadSize = 5   # MB per file: label photos only (public demo limit)

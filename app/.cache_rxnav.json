@@ -1177,6 +1177,58 @@
    "inputTerm": null
   }
  },
+ "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=lopresser&maxEntries=1": {
+  "approximateGroup": {
+   "candidate": [
+    {
+     "rank": "1",
+     "rxaui": "1140384",
+     "rxcui": "203344",
+     "score": "8.323225021362305",
+     "source": "MMSL"
+    },
+    {
+     "name": "Lopressor",
+     "rank": "1",
+     "rxaui": "1140385",
+     "rxcui": "203344",
+     "score": "8.323225021362305",
+     "source": "RXNORM"
+    }
+   ],
+   "inputTerm": null
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=new%20pill&maxEntries=1": {
+  "approximateGroup": {
+   "candidate": [
+    {
+     "name": "New Day Pill",
+     "rank": "1",
+     "rxaui": "9836734",
+     "rxcui": "2003709",
+     "score": "14.27381864976883",
+     "source": "RXNORM"
+    }
+   ],
+   "inputTerm": null
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=none&maxEntries=1": {
+  "approximateGroup": {
+   "candidate": [
+    {
+     "name": "ALCOHOL 60 mL in 80 mL TOPICAL GEL [Alcohol Antibacterial Gel(None-Rinse)]",
+     "rank": "1",
+     "rxaui": "12410875",
+     "rxcui": "2378783",
+     "score": "3.343920945441446",
+     "source": "MTHSPL"
+    }
+   ],
+   "inputTerm": null
+  }
+ },
  "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=toprol&maxEntries=1": {
   "approximateGroup": {
    "candidate": [
@@ -1187,6 +1239,51 @@
      "rxcui": "865575",
      "score": "13.83211898803711",
      "source": "RXNORM"
+    }
+   ],
+   "inputTerm": null
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=water%20pill&maxEntries=1": {
+  "approximateGroup": {
+   "candidate": [
+    {
+     "rank": "1",
+     "rxaui": "10326235",
+     "rxcui": "11295",
+     "score": "11.21200942993164",
+     "source": "GS"
+    },
+    {
+     "name": "water",
+     "rank": "1",
+     "rxaui": "12250565",
+     "rxcui": "11295",
+     "score": "11.21200942993164",
+     "source": "RXNORM"
+    },
+    {
+     "name": "WATER",
+     "rank": "1",
+     "rxaui": "2075378",
+     "rxcui": "11295",
+     "score": "11.21200942993164",
+     "source": "VANDF"
+    },
+    {
+     "rank": "1",
+     "rxaui": "5031284",
+     "rxcui": "11295",
+     "score": "11.21200942993164",
+     "source": "NDDF"
+    },
+    {
+     "name": "Water",
+     "rank": "1",
+     "rxaui": "8267659",
+     "rxcui": "11295",
+     "score": "11.21200942993164",
+     "source": "DRUGBANK"
     }
    ],
    "inputTerm": null
@@ -1489,6 +1586,13 @@
  "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=Mom": {
   "idGroup": {}
  },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=Motrin": {
+  "idGroup": {
+   "rxnormId": [
+    "202488"
+   ]
+  }
+ },
  "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=Norvasc": {
   "idGroup": {
    "rxnormId": [
@@ -1673,12 +1777,45 @@
  "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lisinoprill": {
   "idGroup": {}
  },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lopresser": {
+  "idGroup": {}
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lopressor": {
+  "idGroup": {
+   "rxnormId": [
+    "203344"
+   ]
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=metoprolol": {
+  "idGroup": {
+   "rxnormId": [
+    "6918"
+   ]
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=metoprolol%20tartrate": {
+  "idGroup": {
+   "rxnormId": [
+    "203191"
+   ]
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=new%20pill": {
+  "idGroup": {}
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=none": {
+  "idGroup": {}
+ },
  "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=toprol": {
   "idGroup": {
    "rxnormId": [
     "865575"
    ]
   }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=water%20pill": {
+  "idGroup": {}
  },
  "https://rxnav.nlm.nih.gov/REST/rxcui/1101108/properties.json": {
   "properties": {
@@ -1742,6 +1879,17 @@
     }
    ],
    "rxcui": null
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui/11295/properties.json": {
+  "properties": {
+   "language": "ENG",
+   "name": "water",
+   "rxcui": "11295",
+   "suppress": "N",
+   "synonym": "",
+   "tty": "IN",
+   "umlscui": ""
   }
  },
  "https://rxnav.nlm.nih.gov/REST/rxcui/114194/properties.json": {
@@ -2136,6 +2284,38 @@
    "rxcui": null
   }
  },
+ "https://rxnav.nlm.nih.gov/REST/rxcui/2003709/properties.json": {
+  "properties": {
+   "language": "ENG",
+   "name": "New Day Pill",
+   "rxcui": "2003709",
+   "suppress": "N",
+   "synonym": "",
+   "tty": "SBDG",
+   "umlscui": ""
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui/2003709/related.json?tty=IN": {
+  "relatedGroup": {
+   "conceptGroup": [
+    {
+     "conceptProperties": [
+      {
+       "language": "ENG",
+       "name": "levonorgestrel",
+       "rxcui": "6373",
+       "suppress": "N",
+       "synonym": "",
+       "tty": "IN",
+       "umlscui": ""
+      }
+     ],
+     "tty": "IN"
+    }
+   ],
+   "rxcui": null
+  }
+ },
  "https://rxnav.nlm.nih.gov/REST/rxcui/202433/properties.json": {
   "properties": {
    "language": "ENG",
@@ -2200,6 +2380,38 @@
   }
  },
  "https://rxnav.nlm.nih.gov/REST/rxcui/202487/properties.json": {},
+ "https://rxnav.nlm.nih.gov/REST/rxcui/202488/properties.json": {
+  "properties": {
+   "language": "ENG",
+   "name": "Motrin",
+   "rxcui": "202488",
+   "suppress": "N",
+   "synonym": "",
+   "tty": "BN",
+   "umlscui": ""
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui/202488/related.json?tty=IN": {
+  "relatedGroup": {
+   "conceptGroup": [
+    {
+     "conceptProperties": [
+      {
+       "language": "ENG",
+       "name": "ibuprofen",
+       "rxcui": "5640",
+       "suppress": "N",
+       "synonym": "",
+       "tty": "IN",
+       "umlscui": ""
+      }
+     ],
+     "tty": "IN"
+    }
+   ],
+   "rxcui": null
+  }
+ },
  "https://rxnav.nlm.nih.gov/REST/rxcui/202991/properties.json": {
   "properties": {
    "language": "ENG",
@@ -2766,6 +2978,31 @@
    "rxcui": null
   }
  },
+ "https://rxnav.nlm.nih.gov/REST/rxcui/2378783/historystatus.json": {
+  "rxcuiStatusHistory": {
+   "attributes": {
+    "isBranded": "",
+    "isMultipleIngredient": "",
+    "name": "ALCOHOL 60 mL in 80 mL TOPICAL GEL [Alcohol Antibacterial Gel(None-Rinse)]",
+    "rxcui": "2378783",
+    "tty": ""
+   },
+   "definitionalFeatures": {},
+   "derivedConcepts": {},
+   "metaData": {
+    "activeEndDate": "",
+    "activeStartDate": "",
+    "isCurrent": "NO",
+    "releaseEndDate": "",
+    "releaseStartDate": "082020",
+    "remappedDate": "",
+    "source": "MTHSPL",
+    "status": "NotCurrent"
+   },
+   "pack": {}
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui/2378783/properties.json": {},
  "https://rxnav.nlm.nih.gov/REST/rxcui/2639126/historystatus.json": {
   "rxcuiStatusHistory": {
    "attributes": {

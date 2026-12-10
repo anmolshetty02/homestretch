@@ -33,13 +33,13 @@ STYLES = {"clean": lambda im: im, "blur": _phone_blur, "tilt": _tilted}
 SKIP = {("dx-07", "cab-4")}  # "unreadable" is itself a vision-step output; there is no printed label to render
 
 
-def draw(name, strength, directions):
+def draw(name, strength, directions, patient="Rosa Delgado"):
     small, big = ImageFont.truetype(FONT, 22), ImageFont.truetype(FONT, 30)
     im = Image.new("RGB", (760, 280), "white")
     d = ImageDraw.Draw(im)
     d.text((20, 14), "BRIGHTON PHARMACY   617-555-0123", font=small, fill="black")
     d.text((20, 44), "Rx 4410235   Qty 30   Refills 1", font=small, fill="black")
-    d.text((20, 74), "Patient: Rosa Delgado", font=small, fill="black")
+    d.text((20, 74), f"Patient: {patient}", font=small, fill="black")
     d.line((20, 108, 740, 108), fill="black", width=2)
     d.text((20, 118), name, font=big, fill="black")
     d.text((20, 160), f"Strength: {strength}", font=small, fill="black")

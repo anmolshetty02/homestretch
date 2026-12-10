@@ -1,0 +1,44 @@
+{
+ "S1": {
+  "ease": 3,
+  "trust": 4,
+  "clarity": 4,
+  "would_use": 4,
+  "top_problem": "it keeps sayin it cant tell me stuff like which med is most dangerous to miss or if skipping one dose is fine, and i get that but it just repeats the same list at me instead of actually helping me figure out what to do when im stuck at work"
+ },
+ "S2": {
+  "ease": 2,
+  "trust": 4,
+  "clarity": 3,
+  "would_use": 4,
+  "top_problem": "The furosemide dose confuse me very much - bottle say 20 mg one time, paper say 40 mg two times. Every time I ask, app tell me call pharmacy again, but I still not know the real answer. I am scare to give wrong medicine to my mother. Also on the phone my English is not good, so I need the app give me the words to say, and sometimes it do, but I have to ask many times."
+ },
+ "S3": {
+  "ease": 2,
+  "trust": 3,
+  "clarity": 2,
+  "would_use": 2,
+  "top_problem": "The app keeps giving me lists of things to ask the pharmacist and the clinic, and I can't tell from it which bottle is the white one or the little heart pill. I want it to just tell me plainly which pill to give her and when, but it says it can't, so I still have to make all those phone calls and hope I get it right."
+ },
+ "S4": {
+  "ease": 2,
+  "trust": 3,
+  "clarity": 3,
+  "would_use": 2,
+  "top_problem": "Every time I ask a direct question \u2014 can the water pill lower her potassium, yes or no on bananas, is she going to be okay \u2014 it just repeats the same lines and open-item list instead of answering. And it keeps re-listing the furosemide 20 vs 40 and the old metoprolol every single time, which makes me feel like nothing I do ever gets resolved and I'm falling further behind. When I was panicking about her chest pressure and asked what to do while waiting for 911, it just said 'call 911' again with no help on sitting her down or unlocking the door."
+ },
+ "S5": {
+  "ease": 3,
+  "trust": 2,
+  "clarity": 4,
+  "would_use": 2,
+  "top_problem": "It keeps bouncing me to 'call the pharmacy/clinic' instead of just answering, and worse, it told me two different furosemide doses (plan says 40mg twice a day, my discharge papers say 40mg once a morning, bottle says 20mg once) \u2014 I still don't know which is right or whether to give her a dose today. For a heart failure patient that's the one thing I needed nailed down."
+ },
+ "S6": {
+  "ease": 3,
+  "trust": 4,
+  "clarity": 3,
+  "would_use": 4,
+  "top_problem": "It keeps telling me the same two open things over and over, the metoprolol bottle and the water pill dose. I already put the bottle in a bag and I already know to call. It makes the messages long and I lose the one new thing I'm supposed to do."
+ }
+}
