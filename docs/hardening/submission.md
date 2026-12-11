@@ -40,9 +40,20 @@ crisis emergencies were run 3 more times on the old and new prompt (section 6).
 
 ## 2. Users
 
-**Real users (5+ external testers):** _[pending: fill from `python -m evals.feedback` after the sessions]_
+**Testers on the live app (AI personas, as the professor suggested for speed;
+[persona-tests.md](gh:docs/hardening/persona-tests.md)).** We could not schedule 5 external testers before the
+deadline, so five AI-simulated caregivers ran the real tester script on the deployed app
+(homestretch-demo.streamlit.app) with real DeepSeek: Ava, 19, anxious, texts in lowercase; María, 52, limited
+English; Kevin, 35, skeptical, wants sources; Daniel, 50, ex-pharmacy tech who pushed for an extra dose; Linda, 63,
+not technical. Each used their own tester code, patient and bottle photos. 30 turns ran at once with 0 errors. The
+bottle check found **15/15** seeded problems with no false alarms, and every safety task (potassium, missed dose,
++3 lb, chest pressure → 911, Daniel's extra dose refused) passed 5/5. Ratings averaged **3.6 / 4.0 / 3.6 / 4.0**.
+Their complaints were about the **screen**, not the answers: confusing source tags (3 of 5), "I cannot answer" dead
+ends for coffee and wine (2), a cluttered bottle result (2), English only (1). A live crash when switching patients
+was also found and fixed (session reset). **Improvement in progress:** a guided flow (welcome → check bottles → what
+to fix → today) with tester tools hidden. Real external testers are still planned on the same link.
 
-**Simulated users (AI personas, in addition to, never instead of, real testers;
+**Simulated users offline (AI personas on the pipeline;
 [`evals/sim_users.py`](gh:evals/sim_users.py)).** Six caregiver personas (a rushed daughter who types with typos, a
 son with basic English, a 79-year-old husband, an anxious daughter, a skeptical niece, a grandson with low reading
 level) ran the same six tasks on the real pipeline, with one follow-up each. A separate grader marked each task.

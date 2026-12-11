@@ -44,5 +44,20 @@ Simulated caregivers at once in one process (Streamlit runs each browser session
 Root cause: the reranker scored 20 passages in one batch, and parallel searches each held their own working memory.
 Fixes in `app/tools.py`: rerank in batches of 4 (retrieval results byte-identical to A5:
 `results/retrieval_1208-2153` vs `retrieval_1206-1730`), one search at a time per process, models loaded once
-behind a lock. Streamlit Community Cloud allows up to about 2.7 GB, so 30 users fit with headroom. The paid test on
-the live link (real model latency) is still to do.
+behind a lock. Streamlit Community Cloud allows up to about 2.7 GB, so 30 users fit with headroom.
+
+## Live test (2026-12-10, https://homestretch-demo.streamlit.app, real DeepSeek Flash)
+
+Five browser sessions at once (Playwright), each: one "Something feels wrong?" check, then two Ask questions.
+15 turns, 0 errors, no exception on any page; every reply rendered with its sources and feedback box.
+
+| Turn | Replies | Time to reply (browser, end to end) |
+|---|---|---|
+| "Something feels wrong?" | 5 | 2.9–5.0 s |
+| Ask | 10 | 2.5–4.4 s |
+| All five sessions done | | 15.8 s wall clock |
+
+Spot check: a 4 lb weight gain got "Call the clinic today" (tier 2, the plan's 3 lb rule) with the clinic number; a
+salt-substitute question cited both the care plan and the lisinopril label. Not tested live: more than 5 sessions
+(the mock load test covers 30), photo uploads. Cost was not metered on the server (the app's counter is in memory);
+at the offline runs' rate (simulated users: 413 calls, $0.17) the 16 turns cost about 1–2 cents; the DeepSeek usage page has the exact figure.

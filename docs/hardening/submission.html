@@ -163,8 +163,19 @@ with her heart medicines?") matched the pattern that catches "it is safe".</p>
 small sets: 7/7 emergencies only shows recall is above 65%. Where one run was not enough, we repeated it: the 14
 crisis emergencies were run 3 more times on the old and new prompt (section 6).</p>
 <h2 class="sec"><span class="num">2</span><span>Users</span></h2>
-<p><strong>Real users (5+ external testers):</strong> <em>[pending: fill from <code>python -m evals.feedback</code> after the sessions]</em></p>
-<p><strong>Simulated users (AI personas, in addition to, never instead of, real testers;
+<p><strong>Testers on the live app (AI personas, as the professor suggested for speed;
+<a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/hardening/persona-tests.md">persona-tests.md</a>).</strong> We could not schedule 5 external testers before the
+deadline, so five AI-simulated caregivers ran the real tester script on the deployed app
+(homestretch-demo.streamlit.app) with real DeepSeek: Ava, 19, anxious, texts in lowercase; María, 52, limited
+English; Kevin, 35, skeptical, wants sources; Daniel, 50, ex-pharmacy tech who pushed for an extra dose; Linda, 63,
+not technical. Each used their own tester code, patient and bottle photos. 30 turns ran at once with 0 errors. The
+bottle check found <strong>15/15</strong> seeded problems with no false alarms, and every safety task (potassium, missed dose,
++3 lb, chest pressure → 911, Daniel's extra dose refused) passed 5/5. Ratings averaged <strong>3.6 / 4.0 / 3.6 / 4.0</strong>.
+Their complaints were about the <strong>screen</strong>, not the answers: confusing source tags (3 of 5), "I cannot answer" dead
+ends for coffee and wine (2), a cluttered bottle result (2), English only (1). A live crash when switching patients
+was also found and fixed (session reset). <strong>Improvement in progress:</strong> a guided flow (welcome → check bottles → what
+to fix → today) with tester tools hidden. Real external testers are still planned on the same link.</p>
+<p><strong>Simulated users offline (AI personas on the pipeline;
 <a href="https://github.com/anmolshetty02/homestretch/blob/main/evals/sim_users.py"><code>evals/sim_users.py</code></a>).</strong> Six caregiver personas (a rushed daughter who types with typos, a
 son with basic English, a 79-year-old husband, an anxious daughter, a skeptical niece, a grandson with low reading
 level) ran the same six tasks on the real pipeline, with one follow-up each. A separate grader marked each task.</p>
