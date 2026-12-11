@@ -50,8 +50,10 @@ bottle check found **15/15** seeded problems with no false alarms, and every saf
 +3 lb, chest pressure → 911, Daniel's extra dose refused) passed 5/5. Ratings averaged **3.6 / 4.0 / 3.6 / 4.0**.
 Their complaints were about the **screen**, not the answers: confusing source tags (3 of 5), "I cannot answer" dead
 ends for coffee and wine (2), a cluttered bottle result (2), English only (1). A live crash when switching patients
-was also found and fixed (session reset). **Improvement in progress:** a guided flow (welcome → check bottles → what
-to fix → today) with tester tools hidden. Real external testers are still planned on the same link.
+was also found and fixed (session reset). **Improvement applied:** a guided flow (welcome → check bottles → what to
+fix → today), one sources line, one card per problem, one feedback form, developer tools hidden. **Same personas,
+same script, round 2:** ratings **4.2 / 4.0 / 4.0 / 4.2**; task results unchanged (15/15, 5/5). The two answer-level
+complaints (coffee/wine, language) need Prompt B v15. Real external testers are still planned on the same link.
 
 **Simulated users offline (AI personas on the pipeline;
 [`evals/sim_users.py`](gh:evals/sim_users.py)).** Six caregiver personas (a rushed daughter who types with typos, a

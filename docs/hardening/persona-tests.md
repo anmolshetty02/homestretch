@@ -87,5 +87,40 @@ What worked for every persona: all safety answers (911, call the clinic today, n
 correct, quick and included the phone number and a sentence to say. The app also carried the bottle check into a
 later answer (Ava's missed-dose reply mentioned the 80 mg bottle).
 
-None of these fixes has been applied yet. Findings 1 and 3 are display changes in `app/ui.py`; findings 2 and 4
-change Prompt B and need a new prompt version (v15) and an eval rerun before they are adopted.
+## Round 2: after the redesign (same personas, same script, same day)
+
+**What changed (UI only; prompts, pipeline and safety checks untouched, so every A5 eval number still holds):**
+a welcome page that says what the app does, with a tester code or a practice parent; the bottle check as the first
+step, results first with one action per problem and a "Next: her plan for today" button; one "Sources: …" line
+instead of inline tags; one card per problem (no duplicates); matching bottles folded into "n bottles match the
+plan"; one Feedback form instead of a comment box under every answer; developer settings removed from the public app.
+Also fixed: a crash when switching patient on the Today page (found on the live app).
+
+Run: 5 sessions at once on the redeployed app, 30 turns, 0 errors, 40.1 s. Transcript:
+`results/personas-live-v2_deepseek-flash_1210/records.jsonl`. Task results are unchanged: 15/15 bottle problems,
+every safety task 5/5.
+
+| Finding from round 1 | Round 2 |
+|---|---|
+| 1. Source tags confusing | Fixed: one "Sources: discharge plan · drug label (FDA)" line under the answer. Kevin still wants the label section, not just the label |
+| 2. "I cannot answer" for coffee and wine | Not fixed (needs Prompt B v15). Replies now always give the pharmacy number, hours and a sentence to say |
+| 3. Bottle results cluttered | Fixed: no duplicate cards, results first, inputs folded away. Daniel's 9 matching bottles are still listed inside a sentence |
+| 4. English only | Not fixed (needs Prompt B v15) |
+| New: "3. and There are two furosemide bottles" (Daniel) | A leftover "and" between two source ids; fixed in `cite()` after the run, with a test |
+
+| Ratings (ease / trust / clarity / would use) | Round 1 | Round 2 |
+|---|---|---|
+| Ava | 4 / 4 / 4 / 5 | 5 / 4 / 4 / 5 |
+| María | 3 / 4 / 3 / 4 | 4 / 4 / 4 / 4 |
+| Kevin | 4 / 3 / 4 / 3 | 4 / 3 / 4 / 4 |
+| Daniel | 4 / 5 / 4 / 4 | 4 / 5 / 4 / 4 |
+| Linda | 3 / 4 / 3 / 4 | 4 / 4 / 4 / 4 |
+| **Average** | **3.6 / 4.0 / 3.6 / 4.0** | **4.2 / 4.0 / 4.0 / 4.2** |
+
+In their words: Ava, "it just walked me through it, bottles first, then today, i didn't have to figure out where to
+go." Linda, "The page is much calmer now. The list of what to do came first, and the sources were at the bottom
+where they belong." Kevin, "Cleaner. 'drug label (FDA)' is better than 'drug label', but I'd still click through to
+the section if I could." Trust did not move: it depends on the answers, which did not change; ease and clarity did.
+
+**Next (Prompt B v15, with an eval rerun before it ships):** look in the drug labels for alcohol and caffeine before
+saying "I can't answer"; reply in the caregiver's language; name the label section in the sources line.

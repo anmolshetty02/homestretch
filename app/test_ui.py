@@ -13,6 +13,8 @@ exec(compile(ast.Module([n for n in src.body if getattr(n, "name", None) in ("ci
 assert ns["cite"]("may be needed [ref-1][ref-2]. Still there [flag-1][stopped-1].") == \
     ("may be needed. Still there.", ["drug label (FDA)", "your bottle photos", "discharge plan"]), ns["cite"]("x [ref-1]")
 assert ns["cite"]("furosemide [flag-1] and [flag-2].")[0] == "furosemide.", ns["cite"]("furosemide [flag-1] and [flag-2].")
+assert ns["cite"]("call the pharmacy.\n3. [flag-1] and [flag-2] There are two")[0] == "call the pharmacy.\n3. There are two", \
+    ns["cite"]("call the pharmacy.\n3. [flag-1] and [flag-2] There are two")
 assert ns["plain"]("Two carvedilol bottles: cab-1 and cab-3 (Coreg) [med-1].") == "Two carvedilol bottles: photo 1 and photo 3 (Coreg).", \
     ns["plain"]("cab-1 [med-1]")
 dup = [{"label": "duplicate", "plan_ref": "med-1", "detail": "1 of 2"}, {"label": "duplicate", "plan_ref": "med-1", "detail": "2 of 2"}]

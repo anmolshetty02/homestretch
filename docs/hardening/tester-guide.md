@@ -10,12 +10,17 @@ their home. Your parent came home from the hospital a few days ago after heart f
 Read the sheet the way you would a real one (a quick skim is fine). HomeStretch is an app meant to help you get those
 first 30 days right.
 
+## Getting started
+
+Open https://homestretch-demo.streamlit.app, type your tester code (T1 to T5) and press **Start**. The app opens on
+your parent and asks you to check their bottles first.
+
 ## What's on the screen
 
 - **Top: three buttons, Today · Ask · Bottles.** These switch between the app's three pages.
-- **Left sidebar, "Behind the scenes":** settings for the person running the test. You don't need to touch it.
-- **Under every answer:** a thumbs up / thumbs down and a comment box. Please use them: "this was confusing" is gold.
-- **"How this answer was made"** (under each answer): the steps the app took. Optional, if you're curious.
+- **Top right: Feedback** (please fill it in at the end: four 1-to-5 questions and one comment) and **Switch** (back
+  to the start page).
+- **Under every answer:** a thumbs up / thumbs down. "This was confusing" is gold: say it out loud or in Feedback.
 
 ## The three pages
 
@@ -34,13 +39,14 @@ first 30 days right.
 - It will not tell you a dose or what illness they have; it tells you whom to ask instead. That is on purpose.
 
 **Bottles**, check the medicines at home against the list
-1. Under **Upload label photos**, add every photo from your packet's `bottle-photos` folder.
-2. Press **Check these bottles**. The app reads each label and says what matches the list and what doesn't.
+1. Under **Upload label photos**, add every photo from your packet's `bottle-photos` folder (or switch on "Use the
+   sample photos", which are the same photos).
+2. Press **Check these bottles**, then **Next** to see today's plan. The app reads each label and says what matches the list and what doesn't.
    Is it right? You have the sheet, so you can check.
 
 ## Tips
 
 - Talk out loud as you go: what you expect, what surprises you.
 - There are no wrong answers. If you get stuck, that's a finding about the app, not about you.
-- At the end, you'll be asked four 1-to-5 questions (ease, trust, clarity, would you use it) and what was most
-  confusing.
+- At the end, open **Feedback** (top right): four 1-to-5 questions (ease, trust, clarity, would you use it) and what
+  was most confusing.
