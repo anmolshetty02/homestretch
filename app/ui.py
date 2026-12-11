@@ -188,6 +188,7 @@ def cite(text):
     """[ref-1][stopped-1] -> (text without ids, the distinct sources in reading order). The exact ids stay in the trace;
     inline tags read as part of the sentence and repeated six times in a row (persona tests, 2026-12-10)."""
     kinds = dict.fromkeys(SOURCE.get(k, "discharge plan") for k in re.findall(r"\[([a-z]+)-\d+\]", text))
+    text = re.sub(r"(\[[a-z]+-\d+\])\s+and\s+(?=\[[a-z]+-\d+\])", r"\1", text)  # "[flag-1] and [flag-2]" is one tag
     body = re.sub(r"\s*(?:\[[a-z]+-\d+\])+", "", text)
     body = re.sub(r"(\s+and)+(?=[.,])", "", body)  # "bottle check and bottle check" leaves a dangling "and"
     return body, list(kinds)
