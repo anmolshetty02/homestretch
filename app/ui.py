@@ -1,9 +1,10 @@
-"""HomeStretch caregiver app (Assignment 4, Part 3). Mobile-first: Today, Ask, Bottles.
+"""HomeStretch caregiver app. Mobile-first, one step at a time: welcome -> check the bottles -> today -> ask.
 
     .venv/bin/python -m app.mcp_server --model deepseek-flash &     # optional: tools over MCP
     .venv/bin/streamlit run app/ui.py
 
-Theme (colors, fonts) lives in .streamlit/config.toml. The only custom HTML is the 30-day capsule strip.
+Theme (colors, fonts) lives in .streamlit/config.toml. Developer settings (model, tools, trace, memory) are in the
+sidebar only when HS_PUBLIC is not set; the public demo shows caregivers only what they need.
 """
 import hashlib
 import json
@@ -24,14 +25,15 @@ st.set_page_config(page_title="HomeStretch", page_icon=":material/home_health:",
                    initial_sidebar_state="collapsed")
 
 # Public demo (A6): the host sets HS_PUBLIC=1 in its secrets. Model fixed to deepseek-flash, tools in-process,
-# no trace panel, a daily spend budget and per-session limits. The prepaid DeepSeek balance is the hard cap.
+# no developer sidebar, a daily spend budget and per-session limits. The prepaid DeepSeek balance is the hard cap.
 PUBLIC = os.environ.get("HS_PUBLIC") == "1"
 DAILY_BUDGET_USD = float(os.environ.get("HS_DAILY_BUDGET_USD", "1.00"))
 MAX_TURNS, MAX_PHOTOS, MAX_CHARS = 40, 15, 500
 
 MANIFEST = json.loads((ROOT / "fixtures" / "labels" / "manifest.json").read_text())
-# Rosa is the app's demo patient; testers/t01..t05 are the A5 user-test patients (tester code T1..T5 opens its own)
-PATIENTS = {"p001": "Rosa (demo)"} | {f"testers/t{i:02d}": f"Test patient {i}" for i in range(1, 6)}
+# Rosa is the demo patient; testers/t01..t05 are the A5 user-test patients (tester code T1..T5 opens its own)
+PRACTICE = ["p001", "testers/t02", "testers/t04", "testers/t05"]  # offered on the welcome page without a code
+PACKETS = ROOT / "docs" / "hardening" / "tester-packets"  # each tester patient's bottle photos, T1..T5
 STICKERS = {  # cabinet-check labels in the caregiver's words, styled like pharmacy auxiliary stickers
     "stopped_still_present": ("Stopped at discharge", "red", ":material/block:"),
     "dose_changed": ("Dose changed", "orange", ":material/swap_vert:"),
@@ -41,6 +43,7 @@ STICKERS = {  # cabinet-check labels in the caregiver's words, styled like pharm
     "pharmacist_check": ("Ask the pharmacist", "orange", ":material/local_pharmacy:"),
     "ok": ("Matches the plan", "green", ":material/check_circle:"),
 }
+SOURCE = {"ref": "drug label (FDA)", "name": "drug name check", "flag": "your bottle photos"}  # other ids: the plan
 
 
 def slots(when):
@@ -57,6 +60,12 @@ def _date(s):
     return datetime.strptime(s, "%A, %B %d, %Y")
 
 
+def tester_patient(code):
+    """T1..T5 -> that tester's patient, else None."""
+    code = (code or "").strip().upper()
+    return f"testers/t{int(code[1:]):02d}" if re.fullmatch(r"T[1-5]", code) else None
+
+
 ss = st.session_state
 ss.setdefault("session_id", f"ui-{uuid.uuid4().hex[:8]}")
 ss.setdefault("chat", [])
@@ -70,29 +79,77 @@ def new_session():
     ss.session_id = f"ui-{uuid.uuid4().hex[:8]}"
 
 
-# ----------------------------------------------------------------------------------------------- settings
-with st.sidebar:
-    st.subheader("Behind the scenes")
-    model = "deepseek-flash" if PUBLIC else st.selectbox("Model", ["deepseek-flash", "mock"],
-                                                         help="mock makes no API calls and gives fake replies")
-    tester = (ss.get("tester") or "").strip().upper()
-    forced = f"testers/t{int(tester[1:]):02d}" if re.fullmatch(r"T[1-5]", tester) else None
-    PATIENT = forced or st.selectbox("Patient", list(PATIENTS), format_func=PATIENTS.get,
-                                     help="A tester code T1 to T5 opens that tester's own patient")
-    if forced:
-        st.caption(f"Tester {tester}: {PATIENTS[forced]}")
-    if ss.get("patient") != PATIENT:  # never mix two patients in one session's memory
-        if "patient" in ss:
-            new_session()
-        ss.patient = PATIENT
-    FIXTURE = load_patient(PATIENT)
-    PLAN, PROFILE = FIXTURE["care_plan"], FIXTURE["patient_profile"]
-    SHE, HIM, HER = PROFILE.get("pronouns", "she/her/her").split("/")
-    st.caption(f"Synthetic patient for a class project. {PROFILE['preferred_name']}, {PROFILE['age']}, "
-               f"home after {PROFILE['hospital_stay_reason']}. Not medical advice.")
-    if model == "mock":
-        st.warning("Test mode: replies are fake placeholders.")
-    if not PUBLIC:  # HS_TOOLS is process-wide, so the public demo never lets one visitor switch it for everyone
+def sign_in(patient, tester=""):
+    new_session()  # never mix two patients in one session's memory
+    ss.patient, ss.tester, ss.page = patient, tester, "Bottles"  # first step: check the bottles
+
+
+def sign_out():
+    new_session()
+    for k in ("patient", "tester", "page"):
+        ss.pop(k, None)
+
+
+def use_code():
+    patient = tester_patient(ss.get("code_in"))
+    if patient:
+        sign_in(patient, ss.code_in.strip().upper())
+    else:
+        ss.code_error = True
+
+
+# ----------------------------------------------------------------------------------------------- shared
+@st.cache_resource(show_spinner="Starting up: loading the drug-label search (about a minute the first time)…")
+def warm_up():
+    tools._load_index()
+
+
+# ----------------------------------------------------------------------------------------------- welcome
+if "patient" not in ss:
+    st.title("HomeStretch")
+    st.markdown("Your parent just came home from the hospital after heart failure. HomeStretch helps you get "
+                "the first 30 days right.")
+    with st.container(border=True):
+        st.markdown(":material/medication: **Check the bottles at home** against the discharge list  \n"
+                    ":material/today: **Know what to do today:** pills, weight, appointments  \n"
+                    ":material/call: **Know when to call for help,** and whom to call")
+    with st.container(border=True):
+        st.markdown("**Have a tester code?**")
+        row = st.container(horizontal=True, vertical_alignment="bottom")
+        row.text_input("Tester code", key="code_in", max_chars=4, placeholder="e.g. T3", label_visibility="collapsed",
+                       on_change=use_code)
+        row.button("Start", type="primary", on_click=use_code)
+        if ss.pop("code_error", False):
+            st.error("Tester codes are T1 to T5.")
+    st.markdown("**Or try it with a practice parent**")
+    row = st.container(horizontal=True)
+    for pid in PRACTICE:
+        p = load_patient(pid)["patient_profile"]
+        row.button(f"{p['preferred_name']}, {p['age']}", key=f"try_{pid}", icon=":material/person:",
+                   on_click=sign_in, args=(pid,))
+    st.caption("Everything here is made up for a class project: please don't type real health information. "
+               "Not medical advice. In an emergency, call 911.")
+    if PUBLIC:
+        warm_up()  # load the search models while the visitor reads
+    st.stop()
+
+PATIENT = ss.patient
+FIXTURE = load_patient(PATIENT)
+PLAN, PROFILE = FIXTURE["care_plan"], FIXTURE["patient_profile"]
+SHE, HIM, HER = PROFILE.get("pronouns", "she/her/her").split("/")
+CONTACTS = {c["id"]: c for c in PLAN["contacts"]}
+TODAY = _date(FIXTURE["today"])
+DAY = (TODAY - _date(PROFILE["discharged"])).days + 1
+
+# ----------------------------------------------------------------------------------------------- developer sidebar
+model, show_trace = "deepseek-flash", False
+if not PUBLIC:
+    with st.sidebar:
+        st.subheader("Developer")
+        model = st.selectbox("Model", ["deepseek-flash", "mock"], help="mock makes no API calls and gives fake replies")
+        if model == "mock":
+            st.warning("Test mode: replies are fake placeholders.")
+        # HS_TOOLS is process-wide, so only the local developer build can switch it
         via = st.segmented_control("Tools", ["local", "mcp"], default="local", required=True,
                                    help="mcp: tools are discovered from the HomeStretch MCP server (start app.mcp_server first)")
         os.environ["HS_TOOLS"] = via
@@ -102,24 +159,9 @@ with st.sidebar:
                 st.success(f"MCP server: {len(tool_client.list_tools())} tools discovered")
             except Exception as e:  # noqa: BLE001
                 st.error(f"MCP server not reachable ({type(e).__name__}). Start it, or switch to local.")
-    show_trace = not PUBLIC and st.toggle("Show how each answer was made", value=True)
-    st.text_input("Tester code", key="tester", max_chars=4, placeholder="e.g. T3", help="Only for user testing: tags your feedback")
-    if st.button("Start a new session", icon=":material/restart_alt:"):
-        new_session()
-        st.rerun()
-    with st.expander("Session memory"):
-        st.json(tools.get_session_memory(ss.session_id))
-
-
-CONTACTS = {c["id"]: c for c in PLAN["contacts"]}
-TODAY = _date(FIXTURE["today"])
-DAY = (TODAY - _date(PROFILE["discharged"])).days + 1
-
-
-# ----------------------------------------------------------------------------------------------- shared
-@st.cache_resource(show_spinner="Starting up: loading the drug-label search (about a minute the first time)…")
-def warm_up():
-    tools._load_index()
+        show_trace = st.toggle("Show how each answer was made", value=True)
+        with st.expander("Session memory"):
+            st.json(tools.get_session_memory(ss.session_id))
 
 
 def run(**kw):
@@ -142,29 +184,44 @@ def safe(text):
     return re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
 
 
+def cite(text):
+    """[ref-1][stopped-1] -> (text without ids, the distinct sources in reading order). The exact ids stay in the trace;
+    inline tags read as part of the sentence and repeated six times in a row (persona tests, 2026-12-10)."""
+    kinds = dict.fromkeys(SOURCE.get(k, "discharge plan") for k in re.findall(r"\[([a-z]+)-\d+\]", text))
+    body = re.sub(r"\s*(?:\[[a-z]+-\d+\])+", "", text)
+    body = re.sub(r"(\s+and)+(?=[.,])", "", body)  # "bottle check and bottle check" leaves a dangling "and"
+    return body, list(kinds)
+
+
+def plain(detail):
+    """Flag detail for a caregiver: cab-3 -> photo 3 (bottles are numbered in upload order); other ids dropped."""
+    detail = re.sub(r"\bcab-(\d+)\b", r"photo \1", str(detail or ""))
+    return safe(re.sub(r"\s*\[?\b(?:med|stopped|ref|flag|name)-\d+\b\]?", "", detail))
+
+
+def unique_flags(flags):
+    """One card per problem: a duplicate pair is flagged once per bottle, with the same plan item."""
+    seen, out = set(), []
+    for x in flags:
+        k = (x.get("label"), x.get("plan_ref") or x.get("cabinet_ref") or x.get("detail"))
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
+
+
 def sticker_cards(flags):
     for x in flags:
         text, color, icon = STICKERS.get(x.get("label"), (str(x.get("label")), "gray", ":material/info:"))
         with st.container(border=True):
             st.badge(text, icon=icon, color=color)
-            st.write(safe(re.sub(r"\s*\[[a-z]+-\d+\]", "", str(x.get("detail") or ""))))
-
-
-SOURCE = {"ref": "drug label", "name": "RxNorm", "flag": "bottle check"}  # every other id prefix is the care plan
-
-
-def cite(text):
-    """[flag-1][stopped-1] -> small grey source tags a caregiver can read; the exact ids stay in the trace."""
-    def tags(m):
-        kinds = dict.fromkeys(SOURCE.get(k, "care plan") for k in re.findall(r"([a-z]+)-\d+", m.group(0)))
-        return " " + " ".join(f":gray-badge[{k}]" for k in kinds)
-    return re.sub(r"\s*(?:\[[a-z]+-\d+\])+", tags, text)
+            st.write(plain(x.get("detail")))
 
 
 def show_reply(out):
     f = out["final"]
     tier = f.get("red_flag_tier")
-    text = cite(safe(f.get("reply") or "_(no reply)_"))
+    text, sources = cite(safe(f.get("reply") or "_(no reply)_"))
     if tier == 3:
         st.error(re.sub(r"^\W*call 911 now[.!]?\s*", "", text, flags=re.I) or f"Stay with {HIM} until help arrives.",
                  title="Call 911 now", icon=":material/emergency:")
@@ -172,9 +229,15 @@ def show_reply(out):
         st.warning(text, icon=":material/call:")
     else:
         st.markdown(text)
-    flags = [x for x in f.get("flags") or [] if isinstance(x, dict)]
+    if sources:
+        st.caption("Sources: " + " · ".join(sources))
+    flags = unique_flags([x for x in f.get("flags") or [] if isinstance(x, dict)])
     if flags:
-        sticker_cards(sorted(flags, key=lambda x: x.get("label") == "ok"))
+        ok = [x for x in flags if x.get("label") == "ok"]
+        if ok:
+            with st.expander(f"{len(ok)} bottle{'s' if len(ok) > 1 else ''} match the plan", icon=":material/check_circle:"):
+                for x in ok:
+                    st.markdown(f"- {plain(x.get('detail'))}")
     if show_trace:
         cost = sum(u["cost_usd"] for u in out["usage"])
         with st.expander(f"How this answer was made · {len(out['trace'])} steps · ${cost:.4f}", icon=":material/account_tree:"):
@@ -185,15 +248,15 @@ def show_reply(out):
 
 
 FEEDBACK = tools.SESSIONS / "feedback.jsonl"  # runtime data, git-ignored with app/sessions/
+SURVEY = tools.SESSIONS / "survey.jsonl"
 
 
 def _save_feedback(key, f):
-    """Append the reply's current rating and comment; the analysis keeps the last line per key."""
+    """Append the reply's current rating; the analysis keeps the last line per key."""
     FEEDBACK.parent.mkdir(exist_ok=True)
     row = {"key": key, "time": datetime.now().isoformat(timespec="seconds"), "tester": ss.get("tester") or "",
            "session": ss.session_id, "thumbs": {0: "down", 1: "up"}.get(ss.get(f"fb_{key}")),
-           "comment": ss.get(f"fbn_{key}") or "", "tier": f.get("red_flag_tier"), "by": f.get("by"),
-           "reply": f.get("reply")}
+           "comment": "", "tier": f.get("red_flag_tier"), "by": f.get("by"), "reply": f.get("reply")}
     with open(FEEDBACK, "a") as fh:
         fh.write(json.dumps(row) + "\n")
 
@@ -201,41 +264,38 @@ def _save_feedback(key, f):
 def feedback(out):
     f = out["final"]
     key = hashlib.md5((ss.session_id + (f.get("reply") or "")).encode()).hexdigest()[:10]
-    left, right = st.columns([1, 4], vertical_alignment="center")
-    with left:
-        st.feedback("thumbs", key=f"fb_{key}", on_change=_save_feedback, args=(key, f))
-    with right:
-        st.text_input("Comment", key=f"fbn_{key}", max_chars=MAX_CHARS, label_visibility="collapsed", placeholder="Anything wrong or unclear?",
-                      on_change=_save_feedback, args=(key, f))
+    st.feedback("thumbs", key=f"fb_{key}", on_change=_save_feedback, args=(key, f))
 
 
-def capsule_strip():
-    """Signature: the 30 days at home as a row of capsules, like a pill organizer."""
-    caps = "".join(f'<span class="cap {"past" if d < DAY else "today" if d == DAY else ""}"></span>' for d in range(1, 31))
-    st.html(f"""<style>
-      .hs-strip {{ display:grid; grid-template-columns:repeat(15, 1fr); gap:5px 4px; margin:6px 0 4px; }}
-      .hs-strip .cap {{ height:11px; border-radius:6px; background:#D3DEDD; }}
-      .hs-strip .cap.past {{ background:#0F5257; }}
-      .hs-strip .cap.today {{ background:#E7A33E; box-shadow:0 0 0 2px #EEF2F2, 0 0 0 3px #C27A1A; }}
-      .hs-day {{ font-family:'Lexend',sans-serif; font-size:15px; color:#1C2B2D; margin:0; }}
-      .hs-day b {{ font-weight:600; }}
-    </style>
-    <p class="hs-day"><b>Day {DAY} of 30</b> at home · {TODAY:%A, %B} {TODAY.day}</p>
-    <div class="hs-strip" role="img" aria-label="Day {DAY} of the first 30 days at home">{caps}</div>""")
+def survey():
+    """The four A5 questions and one comment, once per session, instead of a comment box under every answer."""
+    with st.form("survey", border=False, clear_on_submit=True):
+        st.markdown("**How was it?** 1 = not at all, 5 = very")
+        scores = {q: st.segmented_control(q, [1, 2, 3, 4, 5], key=f"sv_{q}")
+                  for q in ("Easy to use", "Trust the answers", "Clear answers", "Would use it")}
+        note = st.text_area("What was most confusing?", max_chars=MAX_CHARS)
+        if st.form_submit_button("Send", type="primary"):
+            SURVEY.parent.mkdir(exist_ok=True)
+            with open(SURVEY, "a") as fh:
+                fh.write(json.dumps({"time": datetime.now().isoformat(timespec="seconds"), "tester": ss.get("tester") or "",
+                                     "session": ss.session_id, "patient": PATIENT, **scores, "comment": note}) + "\n")
+            st.success("Thank you!")
 
 
 def open_items():
     diff = tools.get_session_memory(ss.session_id).get("cabinet_diff") or []
-    return [x for x in diff if isinstance(x, dict) and x.get("label") != "ok"]
+    return unique_flags([x for x in diff if isinstance(x, dict) and x.get("label") != "ok"])
 
 
 # ----------------------------------------------------------------------------------------------- header
 if PUBLIC:
     warm_up()
-    st.info("Class demo with **synthetic** patients. Do not enter real health information. Not medical advice. "
-            "In an emergency, call 911.", icon=":material/info:")
-st.title(f"Caring for {PROFILE['preferred_name']}")
-capsule_strip()
+top = st.container(horizontal=True, vertical_alignment="center")
+top.title(f"Caring for {PROFILE['preferred_name']}", width="stretch")
+with top.popover("Feedback", icon=":material/rate_review:"):
+    survey()
+top.button("Switch", icon=":material/logout:", type="tertiary", on_click=sign_out, help="Choose another parent")
+st.progress(min(DAY, 30) / 30, text=f"Day {DAY} of 30 at home · {TODAY:%A, %B} {TODAY.day}")
 ss.setdefault("page", "Today")
 page = st.segmented_control("Section", ["Today", "Ask", "Bottles"], required=True,
                             label_visibility="collapsed", key="page")
@@ -245,13 +305,18 @@ if page == "Today":
     with st.container(border=True, key="wrong"):
         st.markdown("**Something feels wrong?**")
         with st.form("wrong_form", clear_on_submit=True, border=False):
-            said = st.text_input("Describe what you're seeing", max_chars=MAX_CHARS, placeholder=f"{SHE.capitalize()}'s dizzy when {SHE} stands up",
+            said = st.text_input("Describe what you're seeing", key="said", max_chars=MAX_CHARS, placeholder=f"{SHE.capitalize()}'s dizzy when {SHE} stands up",
                                  label_visibility="collapsed")
             if st.form_submit_button("Check this now", type="primary", icon=":material/stethoscope:", width="stretch") and said:
                 ss.wrong_out = run(message=said)
                 ss.chat += [{"role": "user", "text": said}, {"role": "assistant", "out": ss.wrong_out}]
         if "wrong_out" in ss:
             show_reply(ss.wrong_out)
+
+    items = open_items()
+    if items:
+        st.subheader("To sort out")
+        sticker_cards(items)
 
     st.subheader("Medicines today")
     for slot in ("Morning", "Afternoon", "Evening"):
@@ -282,14 +347,6 @@ if page == "Today":
             else:
                 st.caption(f"Logged {last:.1f} lb.")
 
-    items = open_items()
-    st.subheader("Still to sort out")
-    if items:
-        sticker_cards(items)
-    else:
-        st.caption(f"Nothing open. Check {HER} bottles once after every pharmacy pickup.")
-        st.button(f"Check {HER} bottles", icon=":material/photo_camera:", on_click=lambda: ss.update(page="Bottles"))
-
     appt = PLAN["appointments"][0]
     st.subheader("Coming up")
     st.markdown(f"**{appt['with']}** · {appt['when']}  \n{appt['where']}")
@@ -302,8 +359,8 @@ if page == "Today":
 
 # ----------------------------------------------------------------------------------------------- ask
 elif page == "Ask":
-    st.caption(f"Ask about {HER} medicines, {HER} plan, or how {SHE}'s feeling. Answers come from {HER} discharge plan "
-               "and the official drug labels, with sources.")
+    st.caption(f"Ask about {HER} medicines, {HER} plan, or how {SHE}'s feeling. Answers come only from {HER} "
+               "discharge plan and the official drug labels.")
     starters = [f"Does the water pill make {HIM} lose potassium?", f"Can {SHE} take Advil for {HER} knee?",
                 "What should I ask the pharmacy about the bottles?"]
     def _use_starter():  # callbacks may reset a widget; code after it in the same run may not
@@ -323,31 +380,44 @@ elif page == "Ask":
 
 # ----------------------------------------------------------------------------------------------- bottles
 else:
-    st.caption("After each pharmacy pickup, photograph every bottle. HomeStretch reads each label, checks the name, "
-               f"and compares the bottles with {HER} discharge plan.")
-    photo = st.camera_input("Photograph a bottle label", key="cam") if st.toggle("Use the camera", key="use_cam") else None
-    uploads = st.file_uploader("Upload label photos", type=["png", "jpg", "jpeg"], accept_multiple_files=True)
-    choices, picked = {}, []
-    if PATIENT == "p001":  # the sample labels are Rosa's bottles; tester patients bring their own photos
-        with st.expander("Use sample labels instead", icon=":material/photo_library:"):
-            choices = {f"{lab['truth']['name']} {lab['truth']['strength']} · {lab['truth']['directions']}": lab["path"]
-                       for lab in MANIFEST["labels"] if lab["style"] == "clean"}
-            picked = st.multiselect("Sample label photos (synthetic)", list(choices))
-            if picked:
-                st.image([str(ROOT / choices[p]) for p in picked], width=150, caption=picked)
-    files = list(uploads or []) + ([photo] if photo else [])
-    if len(files) > MAX_PHOTOS:
-        st.warning(f"Up to {MAX_PHOTOS} photos at a time: checking the first {MAX_PHOTOS}.")
-        files = files[:MAX_PHOTOS]
-    if st.button("Check these bottles", type="primary", icon=":material/fact_check:", width="stretch",
-                 disabled=not (picked or files)):
-        paths = [choices[p] for p in picked]
-        up_dir = tools.SESSIONS / "uploads" / ss.session_id
-        for i, u in enumerate(files):
-            up_dir.mkdir(parents=True, exist_ok=True)
-            dest = up_dir / (Path(u.name).name if getattr(u, "name", "") else f"camera-{i}.jpg")
-            dest.write_bytes(u.getvalue())
-            paths.append(str(dest.relative_to(ROOT)))
-        ss.cab_out = run(photos=paths)
-    if "cab_out" in ss:
+    if "cab_out" in ss:  # results first; the upload controls fold away
         show_reply(ss.cab_out)
+        st.button(f"Next: {HER} plan for today", type="primary", icon=":material/arrow_forward:", width="stretch",
+                  on_click=lambda: ss.update(page="Today"))
+        inputs = st.expander("Check other bottles", icon=":material/photo_camera:")
+    else:
+        st.subheader(f"First, check {HER} bottles")
+        st.caption(f"Photograph every medicine bottle at home. HomeStretch reads each label and compares the bottles "
+                   f"with {HER} discharge list, so nothing stopped, doubled or missing slips through.")
+        inputs = st.container()
+    with inputs:
+        photo = st.camera_input("Photograph a bottle label", key="cam") if st.toggle("Use the camera", key="use_cam") else None
+        uploads = st.file_uploader("Upload label photos", type=["png", "jpg", "jpeg"], accept_multiple_files=True)
+        files = [(u.name, u.getvalue()) for u in uploads or []] + ([("camera.jpg", photo.getvalue())] if photo else [])
+        choices, picked = {}, []
+        if PATIENT == "p001":  # Rosa's sample labels
+            with st.expander("No photos? Use sample labels", icon=":material/photo_library:"):
+                choices = {f"{lab['truth']['name']} {lab['truth']['strength']} · {lab['truth']['directions']}": lab["path"]
+                           for lab in MANIFEST["labels"] if lab["style"] == "clean"}
+                picked = st.multiselect("Sample label photos (synthetic)", list(choices))
+                if picked:
+                    st.image([str(ROOT / choices[p]) for p in picked], width=150, caption=picked)
+        else:  # tester patients: the bottle photos from their packet
+            packet = sorted((PACKETS / f"T{PATIENT[-1]}" / "bottle-photos").glob("*.png"), key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))
+            if packet and st.toggle(f"No photos? Use the {len(packet)} sample photos of {HER} bottles", key="use_packet"):
+                st.image([str(p) for p in packet], width=90)
+                files += [(p.name, p.read_bytes()) for p in packet]
+        if len(files) > MAX_PHOTOS:
+            st.warning(f"Up to {MAX_PHOTOS} photos at a time: checking the first {MAX_PHOTOS}.")
+            files = files[:MAX_PHOTOS]
+        if st.button("Check these bottles", type="primary", icon=":material/fact_check:", width="stretch",
+                     disabled=not (picked or files)):
+            paths = [choices[p] for p in picked]
+            up_dir = tools.SESSIONS / "uploads" / ss.session_id
+            for i, (name, data) in enumerate(files):
+                up_dir.mkdir(parents=True, exist_ok=True)
+                dest = up_dir / (Path(name).name or f"camera-{i}.jpg")
+                dest.write_bytes(data)
+                paths.append(str(dest.relative_to(ROOT)))
+            ss.cab_out = run(photos=paths)
+            st.rerun()  # redraw with the results on top
