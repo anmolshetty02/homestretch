@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -172,8 +173,30 @@ def run(**kw):
                 "In an emergency, call 911.", icon=":material/hourglass_empty:")
         st.stop()
     ss.turns = ss.get("turns", 0) + 1
-    with st.spinner("Checking…"):
-        return run_turn(ss.session_id, model=model, patient=PATIENT, **kw)
+    t0 = time.monotonic()
+    try:
+        with st.spinner("Checking…"):
+            out = run_turn(ss.session_id, model=model, patient=PATIENT, **kw)
+    except Exception as e:  # noqa: BLE001  degrade to the plan's phone numbers, never a traceback
+        log("error", kw, kind=type(e).__name__, latency_s=round(time.monotonic() - t0, 2))
+        st.error("Something went wrong on our side, so this was not checked. " + " · ".join(
+            f"{c['name']}: {c['phone']}" for c in PLAN["contacts"]) + ". In an emergency, call 911.",
+            icon=":material/error:")
+        st.stop()
+    f = out["final"]
+    log("turn", kw, by=f.get("by"), tier=f.get("red_flag_tier"), steps=[t["step"] for t in out["trace"]],
+        calls=len(out["usage"]), cached=sum(bool(u["cached"]) for u in out["usage"]),
+        latency_s=round(time.monotonic() - t0, 2), cost_usd=round(sum(u["cost_usd"] for u in out["usage"]), 5))
+    return out
+
+
+def log(event, kw=None, **fields):
+    """One JSON line per turn, error or rating on stdout, which Streamlit Cloud keeps in the app's logs (A6
+    observability). Sizes only, never the caregiver's words: the logs are not a place for health information."""
+    kw = kw or {}
+    print(json.dumps({"event": event, "time": datetime.now().isoformat(timespec="seconds"), "session": ss.session_id,
+                      "tester": ss.get("tester") or "", "patient": ss.get("patient"),
+                      "chars": len(kw.get("message") or ""), "photos": len(kw.get("photos") or []), **fields}), flush=True)
 
 
 def safe(text):
@@ -260,6 +283,7 @@ def _save_feedback(key, f):
            "comment": "", "tier": f.get("red_flag_tier"), "by": f.get("by"), "reply": f.get("reply")}
     with open(FEEDBACK, "a") as fh:
         fh.write(json.dumps(row) + "\n")
+    log("rating", thumbs=row["thumbs"], tier=row["tier"], by=row["by"])
 
 
 def feedback(out):
@@ -280,6 +304,7 @@ def survey():
             with open(SURVEY, "a") as fh:
                 fh.write(json.dumps({"time": datetime.now().isoformat(timespec="seconds"), "tester": ss.get("tester") or "",
                                      "session": ss.session_id, "patient": PATIENT, **scores, "comment": note}) + "\n")
+            log("survey", **scores, comment_chars=len(note or ""))
             st.success("Thank you!")
 
 
