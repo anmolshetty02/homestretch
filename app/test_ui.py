@@ -50,6 +50,8 @@ at.segmented_control(key="page").set_value("Bottles").run()
 assert not at.multiselect, "Rosa's sample labels must not show for a tester patient"
 at.segmented_control(key="page").set_value("Today").run()
 assert not at.exception, at.exception
+at.sidebar.text_input(key="tester").set_value("T5").run()                        # switching patient on Today (live KeyError 12-10)
+assert not at.exception, at.exception
 import os  # noqa: E402  public demo: no model picker or trace; a spent budget stops before any model call
 os.environ |= {"HS_PUBLIC": "1", "HS_DAILY_BUDGET_USD": "0"}
 pub = AppTest.from_file("ui.py", default_timeout=120).run()

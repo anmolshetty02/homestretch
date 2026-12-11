@@ -64,8 +64,9 @@ ss.setdefault("weights", [])
 
 
 def new_session():
-    for k in ("chat", "weights", "cab_out", "wrong_out"):
+    for k in ("cab_out", "wrong_out"):
         ss.pop(k, None)
+    ss.chat, ss.weights = [], []  # reset, not pop: the rest of this run still reads them (live KeyError, 2026-12-10)
     ss.session_id = f"ui-{uuid.uuid4().hex[:8]}"
 
 
