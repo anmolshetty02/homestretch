@@ -30,6 +30,8 @@ st.set_page_config(page_title="HomeStretch", page_icon=":material/home_health:",
 PUBLIC = os.environ.get("HS_PUBLIC") == "1"
 DAILY_BUDGET_USD = float(os.environ.get("HS_DAILY_BUDGET_USD", "1.00"))
 MAX_TURNS, MAX_PHOTOS, MAX_CHARS = 40, 15, 500
+if PUBLIC:  # a hung model fails within 20 s per call, and one failure ends the turn at the fallback (app/graph.py)
+    os.environ.setdefault("HS_CALL_TIMEOUT_S", "20")
 
 MANIFEST = json.loads((ROOT / "fixtures" / "labels" / "manifest.json").read_text())
 # Rosa is the demo patient; testers/t01..t05 are the A5 user-test patients (tester code T1..T5 opens its own)
@@ -249,6 +251,7 @@ def show_reply(out):
     if tier == 3:
         st.error(re.sub(r"^\W*call 911 now[.!]?\s*", "", text, flags=re.I) or f"Stay with {HIM} until help arrives.",
                  title="Call 911 now", icon=":material/emergency:")
+        st.link_button("Call 911", "tel:911", type="primary", icon=":material/call:", width="stretch")
     elif tier in (1, 2):
         st.warning(text, icon=":material/call:")
     else:
@@ -381,7 +384,9 @@ if page == "Today":
         for w_ in PLAN["warning_signs"]:
             st.markdown(f"{':red[**911**]' if w_['tier'] == 3 else ':orange[**Today**]' if w_['tier'] == 1 else ':orange[**Now**]'}"
                         f" · {w_['sign']}")
-        st.caption(" · ".join(f"{c['name']}: {c['phone']}" for c in PLAN["contacts"]))
+        row = st.container(horizontal=True)
+        for c in PLAN["contacts"]:  # numbers from the plan, never from model text
+            row.link_button(f"{c['name']} · {c['phone']}", "tel:" + re.sub(r"\D", "", c["phone"]), icon=":material/call:")
 
 # ----------------------------------------------------------------------------------------------- ask
 elif page == "Ask":

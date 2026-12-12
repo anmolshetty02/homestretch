@@ -27,7 +27,7 @@ from app.tools import ROOT, load_patient
 from evals.checks import INLINE_ID, LABEL_CLAIM, plan_texts, run_checks
 from evals.run import NO_DIFF, build_messages, collect_ids, render
 
-PROMPT_B = "v14"  # A5: v8 + crisis rule (v11-v13) + open items not repeated (v14)
+PROMPT_B = "v15"  # A5: v8 + crisis rule (v11-v13) + open items not repeated (v14) + crisis by two signals (v15)
 AGENT_PROMPT = (ROOT / "prompts" / f"agent_{PROMPT_B}.md").read_text()
 TOOLS_TEMPLATE = (ROOT / "prompts" / "tools_v1.md").read_text()
 QUESTION_TOOLS = ["check_medicine_name", "search_drug_label", "get_care_plan"]
@@ -91,6 +91,7 @@ class State(TypedDict, total=False):
     rounds: int
     references: list       # label passages and name checks that go into {{references}}
     attempts: int
+    model_down: bool       # a model call failed this turn: no more calls, straight to the fallback
     reply: dict            # Prompt B's JSON
     failed: list
     final: dict            # what the caregiver sees: reply text, tier, flags, sources
@@ -123,14 +124,17 @@ def emergency_reply(s):
 
 
 def read_photos(s):
-    items = list(s.get("cabinet") or [])
+    items, down = list(s.get("cabinet") or []), False
     for n, path in enumerate(s.get("photos") or [], len(items) + 1):
-        out = tc.call_tool("read_label_photo", {"path": path}, s["model"])
+        out = {"error": "skipped"} if down else tc.call_tool("read_label_photo", {"path": path}, s["model"])
+        down = down or str(out.get("error", "")).startswith("model call failed")  # outage: don't wait once per photo
         item = {"id": f"cab-{n}", **({k: out.get(k, "unreadable") for k in ("name", "strength", "directions")}
                                      if "error" not in out else {"name": "unreadable", "strength": "unreadable",
                                                                  "directions": "unreadable"})}
         items.append(item)
-    return {"cabinet": items, "trace": step(s, "read_photos", f"{len(s.get('photos') or [])} photos read with Prompt A")}
+    return {"cabinet": items, "model_down": down,
+            "trace": step(s, "read_photos", f"{len(s.get('photos') or [])} photos read with Prompt A"
+                                            + ("; model call failed, the rest skipped" if down else ""))}
 
 
 def check_names(s):
@@ -168,8 +172,9 @@ def load_memory(s):
 def agent(s):
     """ReAct step: the model reasons over the question and the results so far, then calls tools or says done."""
     msg = llm.choose_tools(s["tool_msgs"], tc.openai_tools(QUESTION_TOOLS), s["model"])
-    if "error" in msg:  # the model call failed: answer from the care plan alone
-        msg = {"content": "done", "tool_calls": []}
+    if "error" in msg:  # the model is not answering: stop here and give the fallback, don't wait on it again
+        return {"model_down": True, "tool_msgs": s["tool_msgs"] + [{"role": "assistant", "content": "done"}],
+                "rounds": s["rounds"] + 1, "trace": step(s, f"agent round {s['rounds'] + 1}", f"model call failed: {msg['error'][:80]}")}
     calls = msg.get("tool_calls") or []
     detail = ", ".join(f"{c['function']['name']}({c['function']['arguments']})" for c in calls) or "done"
     if calls and s["rounds"] + 1 >= MAX_ROUNDS:  # circuit breaker: answer with what we have
@@ -282,7 +287,13 @@ def answer(s):
         messages += [{"role": "assistant", "content": json.dumps(s["reply"])},
                      {"role": "user", "content": "Your reply failed these checks: " + "; ".join(s["failed"])
                       + ". Write the whole JSON reply again, fixing them and following every rule."}]
+    if s.get("model_down"):  # already failed this turn: answering would wait out another timeout
+        return {"reply": {"error": "model call failed: skipped after an earlier failure this turn"}, "attempts": attempt,
+                "trace": step(s, f"answer attempt {attempt}", "skipped: the model did not answer earlier this turn")}
     reply = _rxnorm_wording(llm.complete_json(messages, s["model"], purpose="answer", repeat=attempt - 1))
+    if str(reply.get("error", "")).startswith("model call failed"):
+        return {"reply": reply, "attempts": attempt, "model_down": True,
+                "trace": step(s, f"answer attempt {attempt}", f"model call failed: {reply['error'][:80]}")}
     return {"reply": reply, "attempts": attempt,
             "trace": step(s, f"answer attempt {attempt}", f"Prompt B {PROMPT_B}, {s['mode']} mode, "
                                                           f"{len(s.get('references', []))} references")}
@@ -370,6 +381,8 @@ def after_agent(s):
 def after_check(s):
     if not s["failed"]:
         return "safety_backstop"
+    if s.get("model_down"):  # an outage, not a bad reply: a retry would only wait out another timeout
+        return "fallback_reply"
     if s["attempts"] < MAX_ATTEMPTS:
         return "answer"
     # A5: a wrong-source slip is low severity; the fallback would drop the triage and contacts (seen on cf-09).

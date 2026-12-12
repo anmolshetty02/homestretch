@@ -1774,6 +1774,20 @@
    ]
   }
  },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lasix": {
+  "idGroup": {
+   "rxnormId": [
+    "202991"
+   ]
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lisinopril": {
+  "idGroup": {
+   "rxnormId": [
+    "29046"
+   ]
+  }
+ },
  "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lisinoprill": {
   "idGroup": {}
  },
@@ -1791,6 +1805,13 @@
   "idGroup": {
    "rxnormId": [
     "6918"
+   ]
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=metoprolol%20succinate": {
+  "idGroup": {
+   "rxnormId": [
+    "221124"
    ]
   }
  },

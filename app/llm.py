@@ -1,6 +1,7 @@
 """Model calls for the app. JSON calls reuse evals/ (registry, cache, mock); tool-selection calls add the `tools`
 parameter, which evals/providers.py does not send. Model "mock" makes no network calls."""
 import json
+import os
 import time
 from datetime import date
 
@@ -34,13 +35,21 @@ def _mock_json(purpose):
     return None
 
 
+def _capped(provider):
+    """The app sets HS_CALL_TIMEOUT_S (20 s on the public demo) so a hung provider fails fast; evals keep 60 s."""
+    cap = os.environ.get("HS_CALL_TIMEOUT_S")
+    if cap:
+        provider.timeout = min(provider.timeout, float(cap))
+    return provider
+
+
 def complete_json(messages, model, purpose, temperature=0.3, repeat=0):
     """One JSON-mode call. Returns the parsed object, or {"error": ...}."""
     if model == "mock" and _mock_json(purpose) is not None:
         return _mock_json(purpose)
     entry = get_entry(model)
     try:
-        raw, latency, usage, cached = cached_call(get_provider(model), entry, messages, temperature, repeat)
+        raw, latency, usage, cached = cached_call(_capped(get_provider(model)), entry, messages, temperature, repeat)
     except (RuntimeError, requests.RequestException) as e:
         return {"error": f"model call failed: {e}"}
     _log(purpose, model, latency, usage, cached)
@@ -68,7 +77,7 @@ def choose_tools(messages, tools, model, temperature=0.0):
     if model == "mock":
         return _mock_tool_choice(messages, tools)
     entry = get_entry(model)
-    provider = get_provider(model)
+    provider = _capped(get_provider(model))
     body = {"model": entry["model"], "messages": messages, "tools": tools, "temperature": temperature,
             **entry.get("extra_body", {})}
     start = time.time()
