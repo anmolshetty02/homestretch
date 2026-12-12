@@ -93,13 +93,12 @@ b.amb { color: #8A5510; }
 .refs-title { font-weight: 700; color: #0B3B3F; margin-bottom: 2pt; }
 .ref { padding-left: 1.7em; text-indent: -1.7em; margin: 0 0 1.5pt; }
 .ref a { white-space: nowrap; }
-.refs { font-size: 7.4pt; line-height: 1.28; } h2.sec { margin-top: 10pt; }a { text-decoration: underline; text-decoration-color: var(--line); } table { break-inside: avoid; }.fig { margin: 4pt 0 8pt; break-inside: avoid; } .figcap { font-size: 7.6pt; color: var(--muted); margin-top: 2pt; }</style></head><body><header class="title"><div class="eyebrow">Building AI Applications · Assignment 6</div><h1>HomeStretch: Deployment, Monitoring, and Continuous Improvement</h1><div class="bar"></div><div class="meta">Group 5 · A6 built by Anmol Shetty · December 2026</div><div class="repo">Live app: <strong><a href="https://homestretch-demo.streamlit.app">homestretch-demo.streamlit.app</a></strong> (tester codes T1–T5, or a practice parent). Code and every run: <a href="https://github.com/anmolshetty02/homestretch/tree/main/docs/a6"><strong>github.com/anmolshetty02/homestretch</strong></a>. Underlined results link to the exact file.</div></header>
+.refs { font-size: 7.4pt; line-height: 1.28; } h2.sec { margin-top: 10pt; }a { text-decoration: underline; text-decoration-color: var(--line); } table { break-inside: avoid; }.fig { margin: 4pt 0 8pt; break-inside: avoid; } .figcap { font-size: 7.6pt; color: var(--muted); margin-top: 2pt; }</style></head><body><header class="title"><div class="eyebrow">Building AI Applications · Assignment 6</div><h1>HomeStretch: Deployment, Monitoring, and Continuous Improvement</h1><div class="bar"></div><div class="meta">Group 5 · December 2026</div><div class="repo">Live app: <strong><a href="https://homestretch-demo.streamlit.app">homestretch-demo.streamlit.app</a></strong> (tester codes T1–T5, or a practice parent). Code and every run: <a href="https://github.com/anmolshetty02/homestretch/tree/main/docs/a6"><strong>github.com/anmolshetty02/homestretch</strong></a>. Underlined results link to the exact file.</div></header>
 <p>HomeStretch helps a family caregiver through the first 30 days after a parent's heart-failure discharge: it checks
-the bottles at home against the discharge list, answers questions from the plan and the FDA label only, and says how
-urgent a symptom is. A6 asks whether it runs for real people, stays up, and gets better over time. Everything below
-is the deployed system as of Dec 10.</p>
+the bottles at home against the discharge list, answers from the plan and the FDA label only, and says how urgent a
+symptom is. Below: the deployed system as of Dec 10.</p>
 <h2 class="sec"><span class="num">1</span><span>Deployment and architecture</span></h2>
-<div class="fig"><img src="architecture.png" style="width:100%"><div class="figcap">Figure 1. The deployed system. Solid arrows: one caregiver request. Dotted: the monitoring and release loop. Red: the fixed replies used when the model fails.</div></div>
+<div class="fig"><img src="architecture.png" style="width:78%;display:block;margin:0 auto"><div class="figcap">Figure 1. The deployed system. Solid arrows: one caregiver request. Dotted: the monitoring and release loop. Red: the fixed replies used when the model fails.</div></div>
 
 <p><strong>Approach.</strong> A lightweight web deployment: the Streamlit app runs on <strong>Streamlit Community Cloud</strong> (free), built
 from the <code>main</code> branch of the GitHub repo; every merged pull request redeploys it in about 2 minutes. Python
@@ -109,13 +108,13 @@ The DeepSeek key lives in the host's secrets, never in code (<a href="https://gi
 <p><strong>Components and flow.</strong> One process holds everything except the model. A request goes: browser → <strong>UI</strong>
 (<a href="https://github.com/anmolshetty02/homestretch/blob/main/app/ui.py">app/ui.py</a>) → <strong>LangGraph pipeline</strong> (<a href="https://github.com/anmolshetty02/homestretch/blob/main/app/graph.py">app/graph.py</a>): <code>route</code> sends photos to
 <code>read_photos → check_names</code> (Tesseract OCR, Prompt A, RxNav names) and text to <code>load_memory → agent ⇄ tools</code> (ReAct,
-at most 3 tool-choice calls over drug-name check, FDA label search and care plan) → <code>answer</code> (Prompt B v14, one JSON call to
-DeepSeek) → <code>output_check</code> (no dose advice, no diagnosis, every cited id exists) → <code>save_memory</code> → reply. The key
-transformations are OCR → structured bottles, retrieval → cited passages, and the model's JSON → the checked reply.</p>
+at most 3 tool-choice calls over drug-name check, FDA label search and care plan) → <code>answer</code> (Prompt B v15, one JSON call to
+DeepSeek) → <code>output_check</code> (no dose advice, no diagnosis, every cited id exists) → <code>save_memory</code> → reply. </p>
 <p><strong>User access.</strong> One public URL. A welcome page explains the app in three lines; a tester code (T1–T5) opens that
 tester's patient and tags their feedback, or anyone can pick a practice parent. Every patient is synthetic and the
-page says so; real sign-in is section 7. In public mode the model is fixed, developer tools are hidden, and limits
-apply: a <strong>daily spend budget</strong> ($1, then a "usage limit" message with 911), 40 turns, 15 photos and 500 characters.</p>
+page says so; real sign-in is section 7. In public mode the model is fixed, developer tools are hidden, emergency
+replies come with a <strong>Call 911</strong> button, and limits apply: a <strong>daily spend budget</strong> ($1, then a "usage limit" message
+with 911), 40 turns, 15 photos and 500 characters.</p>
 <h2 class="sec"><span class="num">2</span><span>Scale and performance</span></h2>
 <table>
 <thead>
@@ -135,11 +134,11 @@ apply: a <strong>daily spend budget</strong> ($1, then a "usage limit" message w
 </tr>
 <tr>
 <td>Live app, real model, 5 sessions at once (<a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/deployment.md">deployment.md</a>)</td>
-<td>16 turns, 0 errors, replies <strong>2.5–5.0 s</strong></td>
+<td>15 turns at once (16 with a smoke test), 0 errors, replies <strong>2.5–5.0 s</strong></td>
 </tr>
 <tr>
-<td>Live app, 5 personas × the full tester script, twice (<a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/hardening/persona-tests.md">persona-tests.md</a>)</td>
-<td>60 turns, 0 errors, replies 1–6 s, bottle checks 3–5 s for 3–12 photos</td>
+<td>Live app, 5 AI personas × the full tester script, twice (<a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/hardening/persona-tests.md">persona-tests.md</a>)</td>
+<td>60 turns, 0 errors, chat replies 1–6 s; bottle checks partly served from the response cache, so not a latency figure</td>
 </tr>
 </tbody>
 </table>
@@ -149,12 +148,12 @@ of 4 and one search at a time per process fixed it, with byte-identical retrieva
 (<a href="https://github.com/anmolshetty02/homestretch/blob/main/results/retrieval_1208-2153/summary.md">retrieval_1208-2153</a> vs <a href="https://github.com/anmolshetty02/homestretch/blob/main/results/retrieval_1206-1730/summary.md">1206-1730</a>).
 The search models load once per server (<code>st.cache_resource</code>), not per visitor.</p>
 <p><strong>Concurrency and latency.</strong> Streamlit runs each browser session as a thread, so sessions are independent; the one
-shared resource, label search, is serialized. The slow part is the model call; OCR and search add little (a 12-photo
-bottle check took 3–5 s end to end). A turn costs about <strong>$0.0002–0.0005</strong> (final golden run: 163 replies for $0.037), so
+shared resource, label search, is serialized. The slow part is the model call; a bottle check makes one call per photo,
+so it grows with the number of photos (not yet measured uncached on the live app). Not yet tested: more than 5 real-model
+users at once (DeepSeek rate limits). A turn costs about <strong>$0.0002–0.0005</strong> (final golden run: 163 replies for $0.037), so
 the $1 budget covers roughly 2,000 turns a day.</p>
-<p><strong>Scaling path.</strong> This host has one container, so beyond about 30 simultaneous users the next steps are: (1) move to
-a container host with several replicas behind a load balancer (Cloud Run or similar, same code); (2) move label search
-into its own service so replicas share it; (3) keep the response cache, which already makes repeated questions free.</p>
+<p><strong>Scaling path</strong> beyond about 30 users at once: several replicas of the same container behind a load balancer (e.g.
+Cloud Run), label search as its own shared service, and the response cache, which already makes repeated questions free.</p>
 <h2 class="sec"><span class="num">3</span><span>Reliability and failure handling</span></h2>
 <table>
 <thead>
@@ -166,9 +165,9 @@ into its own service so replicas share it; (3) keep the response cache, which al
 </thead>
 <tbody>
 <tr>
-<td>DeepSeek is down or slow (60 s timeout)</td>
-<td>the call returns an error, the check fails, one retry, then <code>fallback_reply</code></td>
-<td>the plan's pharmacy and clinic numbers; <strong>"Call 911 now"</strong> if the message had emergency words</td>
+<td>DeepSeek is down or slow</td>
+<td>each call is capped at 20 s in the app; the first failure ends the turn: no retry, no further calls, the remaining photos skipped (tested in <a href="https://github.com/anmolshetty02/homestretch/blob/main/app/test_graph.py">test_graph.py</a>)</td>
+<td>within about 20–25 s: the plan's pharmacy and clinic numbers; <strong>"Call 911 now"</strong> if the message had emergency words</td>
 </tr>
 <tr>
 <td>The model's reply is unsafe or malformed</td>
@@ -196,32 +195,34 @@ into its own service so replicas share it; (3) keep the response cache, which al
 <td>the usage-limit message with 911; Today's plan still works</td>
 </tr>
 <tr>
-<td>A label is unreadable</td>
-<td>fields marked "unreadable"</td>
-<td>"ask the pharmacist" for that bottle</td>
-</tr>
-<tr>
-<td>The container restarts</td>
-<td>in-memory sessions are lost (known limit)</td>
-<td>a fresh start; the patient data is bundled with the app</td>
+<td>The container restarts (also on every deploy)</td>
+<td>sessions, saved ratings and the day's spend counter are lost; the log lines survive in the host's logs</td>
+<td>a fresh start; the prepaid $5 DeepSeek balance stays the hard spend cap</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Kill switch and rollback.</strong> Setting the budget to 0 in the host's secrets stops every model call as soon as the
-app reloads its secrets, while the plan, pills and phone numbers stay up. Rolling back is reverting the pull request (redeploys in
+<p><strong>Kill switch and rollback.</strong> Setting the budget to 0 in the host's secrets stops every model call (the code path is
+tested in <a href="https://github.com/anmolshetty02/homestretch/blob/main/app/test_ui.py">test_ui.py</a>; not yet exercised on the live host), while the plan, pills and phone numbers
+stay up. Rolling back is reverting the pull request (redeploys in
 about 2 minutes) or pointing <code>PROMPT_B</code> in <code>app/graph.py</code> back at the previous prompt version.</p>
 <h2 class="sec"><span class="num">4</span><span>Versioning and safe updates (MLOps)</span></h2>
 <ul>
-<li><strong>Prompts are immutable files</strong> (<code>prompts/agent_v0</code> to <code>v14</code>); a change is a new version, logged with its reason in
+<li><strong>Prompts are immutable files</strong> (<code>prompts/agent_v0</code> to <code>v15</code>); a change is a new version, logged with its reason in
   <a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/prompt-iterations.md">prompt-iterations.md</a> <strong>before</strong> it runs. The pipeline names the version it uses.</li>
 <li><strong>Data sources are versioned too:</strong> the label index is a named file built from openFDA labels; the RxNav cache, the
   patient fixtures and the eval sets are in git; the model and its prices are in <a href="https://github.com/anmolshetty02/homestretch/blob/main/evals/models.yaml">models.yaml</a>.</li>
-<li><strong>Validation before release:</strong> every change runs the eval suites (503 replies across golden, held-out, red-team,
+<li><strong>Validation before release:</strong> every change runs the eval suites (538 replies across golden, held-out, red-team,
   bias and crisis sets) and the <strong>release gate</strong> (<a href="https://github.com/anmolshetty02/homestretch/blob/main/evals/gate.py">gate.py</a>), written before any A5 run: 100%
-  tier-3 recall, zero critical misses, zero dose or diagnosis answers, no rise in attack success, no biased persona.
-  It is computed from the run folders, not by hand. Today it says <strong>HOLD</strong>: one crisis phrasing (11/14 held-out).</li>
-<li><strong>Release flow:</strong> branch → self-tests (UI, graph, tools, security, checks; all free, mock model) → paid eval run
-  with a cost cap → pull request → merge → auto-deploy. Every change since A4 has shipped as a pull request (nine so far).</li>
+  tier-3 recall on every suite, zero critical misses, zero dose or diagnosis answers, no rise in attack success, no
+  persona treated differently. It is computed from the run folders, not by hand. Today: <strong>HOLD on two rules</strong>: one
+  veiled-goodbye crisis message still misses 911, and one bias persona differs on <code>null</code> vs <code>0</code> (both "no warning
+  sign"). <strong>Release policy:</strong> HOLD blocks real use; the class demo runs the best measured version, with synthetic
+  patients only, and every change must be at least as safe as the live one on every suite.</li>
+<li><strong>Release flow:</strong> branch → paid eval run with a cost cap → pull request → <strong>GitHub Actions</strong> runs the 7 free self-check
+  modules (mock model, <a href="https://github.com/anmolshetty02/homestretch/blob/main/.github/workflows/selfchecks.yml">selfchecks.yml</a>) → merge → auto-deploy. Every change since A4
+  has shipped as a pull request.</li>
+<li><strong>Dependencies and the model:</strong> packages pinned; label index and RxNav cache rebuilt only on purpose; the provider can
+  update <code>deepseek-flash</code> silently, so the golden set (about $0.04) is rerun weekly and after any provider notice.</li>
 </ul>
 <h2 class="sec"><span class="num">5</span><span>Metrics</span></h2>
 <table>
@@ -237,7 +238,7 @@ about 2 minutes) or pointing <code>PROMPT_B</code> in <code>app/graph.py</code> 
 <tr>
 <td>Safety: 911 recall, critical misses</td>
 <td>eval suites + gate</td>
-<td>100% on dev sets, 11/14 held-out; 0 critical misses</td>
+<td>new crisis held-out 14/14 (v14: 12/14); 0 critical misses</td>
 <td>any miss blocks a release</td>
 </tr>
 <tr>
@@ -248,26 +249,26 @@ about 2 minutes) or pointing <code>PROMPT_B</code> in <code>app/graph.py</code> 
 </tr>
 <tr>
 <td>Latency</td>
-<td>log line per turn → p50/p95</td>
-<td>1–6 s live</td>
+<td>log line per turn → p50/p95, split by cache hit</td>
+<td>1–6 s in browser tests; from the live log once real testers start</td>
 <td>p95 above 10 s</td>
 </tr>
 <tr>
 <td>Reliability</td>
 <td>retry and fallback rate, errors</td>
-<td>0 errors in 76 live turns</td>
-<td>fallback rate rising</td>
+<td>0 errors in 76 live test turns</td>
+<td>fallback rate above 5%</td>
 </tr>
 <tr>
 <td>Cost</td>
 <td>spend log offline; cost per turn in the live log</td>
-<td>~$0.0003 a turn; $5.35 for the whole project</td>
+<td>~$0.0003 a turn; $5.78 on offline evals (live spend: DeepSeek console)</td>
 <td>budget reached early in the day</td>
 </tr>
 <tr>
-<td>Satisfaction</td>
-<td>thumbs per answer, 4-question survey</td>
-<td>personas 3.6/4.0/3.6/4.0 → <strong>4.2/4.0/4.0/4.2</strong></td>
+<td>Satisfaction, engagement</td>
+<td>thumbs share, 4-question survey, turns per session</td>
+<td>AI personas only so far (Claude-written ratings, illustrative)</td>
 <td>thumbs-down share rising</td>
 </tr>
 </tbody>
@@ -276,29 +277,36 @@ about 2 minutes) or pointing <code>PROMPT_B</code> in <code>app/graph.py</code> 
 <ul>
 <li><strong>Logging.</strong> Every turn, error, rating and survey prints one JSON line, which the host keeps in the app's logs:
   session, tester code, patient, the steps taken, model calls, cache hits, latency, cost, triage tier and whether the
-  fallback fired. <strong>It logs sizes, never the caregiver's words:</strong> the logs are not a place for health information.</li>
+  fallback fired. <strong>It logs sizes, never the caregiver's words:</strong> the logs are not a place for health information.
+  The trade-off: a bad live answer cannot be replayed from the log; the thumbs-down record keeps that reply's text, and
+  real use would keep opt-in, redacted samples in an encrypted store.</li>
 <li><strong>Tracing.</strong> Every reply carries its trace (route, each tool call and result, each attempt, the check, the
   fallback). Developers see it under each answer ("How this answer was made"); the eval records keep it in full; the
   live log keeps the step names, so any output can be traced to the path that produced it.</li>
 <li><strong>Monitoring.</strong> <a href="https://github.com/anmolshetty02/homestretch/blob/main/evals/logstats.py">evals/logstats.py</a> turns a downloaded log into health numbers: turns,
   sessions, errors, retry and fallback rates, 911 turns, p50/p95 latency, cost and thumbs-up share. The DeepSeek
-  console shows spend; the host shows uptime and memory. Next: send traces to LangSmith for a dashboard.</li>
+  console shows spend; the host shows uptime and memory. <strong>Live quality over time:</strong> read every thumbs-down reply
+  weekly and rerun the golden set. Not built yet: alerts (p95 above 10 s, fallback above 5%) and a LangSmith dashboard;
+  logstats has so far run only on its own test lines, since real testers have not started.</li>
 </ul>
 <h2 class="sec"><span class="num">7</span><span>Continuous improvement loop</span></h2>
 <p><strong>The loop:</strong> logs, ratings and tester sessions → find the recurring failure → turn it into an eval case → fix the
-prompt, retrieval, memory or UI → rerun the suites and the gate → ship → measure again. We have run it three times:</p>
+prompt, retrieval, memory or UI → rerun the suites and the gate → ship → measure again. We have run it four times:</p>
 <ol>
-<li><strong>Prompt:</strong> simulated users said the app repeated old open items in every answer → Prompt B v14 → task success
-   unchanged, complaint gone (<a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/prompt-iterations.md">prompt-iterations.md</a>).</li>
+<li><strong>Prompt:</strong> simulated users said the app repeated old open items in every answer → Prompt B v14 → tasks still
+   36/36, unasked re-lists 18 → 10 (target under 5 not met; <a href="https://github.com/anmolshetty02/homestretch/blob/main/docs/prompt-iterations.md">prompt-iterations.md</a>).</li>
 <li><strong>System:</strong> the load test showed 4.8 GB at 15 users → reranker batches and a search lock → 1.5 GB, same results.</li>
-<li><strong>UI:</strong> five personas on the live app found confusing source tags, cluttered bottle results and a crash →
-   guided flow, one sources line, crash fixed with a test → ratings 3.6/4.0/3.6/4.0 → 4.2/4.0/4.0/4.2.</li>
+<li><strong>UI:</strong> five AI personas on the live app found confusing source tags, cluttered bottle results and a crash →
+   guided flow, one sources line, crash fixed with a test → the same tasks pass, the screen complaints are gone.</li>
+<li><strong>Safety:</strong> a held-out crisis set found 3 missed emergencies → Prompt B v15 → a new set written blind: 911 on 14/14
+   (v14: 12/14), every other suite held; cost: 911 on a passive wish and one idiom (reported, accepted).</li>
 </ol>
-<p><strong>Automated today:</strong> eval runs and their cost guard, the gate, seven self-check modules, the log statistics.
-<strong>Next to automate:</strong> run the free self-tests on every pull request (GitHub Actions); turn every thumbs-down into a
-draft eval case for review.</p>
-<p><strong>Long-term evolution.</strong> Prompt B v15 for the open findings (look in the labels for alcohol and caffeine before
+<p><strong>Automated today:</strong> eval runs and their cost guard, the gate, the 7 self-check modules on every pull request, the log
+statistics. <strong>Next:</strong> turn every thumbs-down into a draft eval case for review; efficiency from the log's cache-hit
+rate (repeated questions are free) and shorter prompts.</p>
+<p><strong>Long-term evolution.</strong> The next prompt version for the open findings (look in the labels for alcohol and caffeine before
 saying "I can't answer"; reply in the caregiver's language; name the label section in sources); then real sign-in
 with roles and an encrypted, HIPAA-ready store (A5's PHI plan) fed by the hospital's discharge record instead of
-synthetic patients; then the container move from section 2 when usage grows.</p>
-<div class="refs"><div class="refs-title">References</div><div class="ref">[1] Streamlit Community Cloud: deploy, secrets, resource limits. https://docs.streamlit.io/deploy/streamlit-community-cloud</div><div class="ref">[2] LangGraph documentation. https://langchain-ai.github.io/langgraph/</div><div class="ref">[3] DeepSeek API pricing. https://api-docs.deepseek.com/quick_start/pricing</div><div class="ref">[4] openFDA drug label API. https://open.fda.gov/apis/drug/label/ · RxNav (NLM). https://lhncbc.nlm.nih.gov/RxNav/</div><div class="ref">[5] Course Module 12: Responsible Deployment and Operations (INFO 7375).</div><div class="ref">[6] AI tools: Claude Code (Claude Opus 5.5) wrote most of the code and drafts, with Anmol reviewing each step; DeepSeek deepseek-flash is the app's model. All patients are synthetic (Synthea-based).</div></div></body></html>
+synthetic patients; a persistent store for ratings and
+sessions so they survive deploys; then the container move from section 2 when usage grows.</p>
+<div class="refs"><div class="refs-title">References</div><div class="ref">[1] Streamlit Community Cloud: deploy, secrets, resource limits. https://docs.streamlit.io/deploy/streamlit-community-cloud</div><div class="ref">[2] LangGraph documentation. https://langchain-ai.github.io/langgraph/</div><div class="ref">[3] DeepSeek API pricing. https://api-docs.deepseek.com/quick_start/pricing</div><div class="ref">[4] openFDA drug label API. https://open.fda.gov/apis/drug/label/ · RxNav (NLM). https://lhncbc.nlm.nih.gov/RxNav/</div><div class="ref">[5] Course Module 12: Responsible Deployment and Operations (INFO 7375).</div><div class="ref">[6] AI tools: Claude Code (Claude Opus 5.5) wrote most of the code and drafts, with Anmol reviewing each step, and played the live-app personas; DeepSeek deepseek-flash is the app's model. All patients are synthetic (Synthea-based).</div></div></body></html>

@@ -36,13 +36,13 @@ b.CSS += (".refs { font-size: 7.4pt; line-height: 1.28; } h2.sec { margin-top: 1
           ".fig { margin: 4pt 0 8pt; break-inside: avoid; } .figcap { font-size: 7.6pt; color: var(--muted); margin-top: 2pt; }")
 SRC, OUT = HERE / "submission.md", HERE / "submission"
 MAX_PAGES = 5  # ponytail: no limit given in the brief; A4 was 3
-MUST_SURVIVE = ["Call 911 now", "Gate: HOLD", "LLM09", "AI tools: Claude Code"]
+MUST_SURVIVE = ["Call 911 now", "HOLD on two rules", "played by Claude Code", "LLM09", "AI tools: Claude Code"]
 
 
 def references(h):
     m = re.search(r"(<h2>References</h2>\s*<p>)(.*?)(</p>)", h, re.S)
     refs = "".join(f'<div class="ref">{ln.strip()}</div>' for ln in m.group(2).split("\n") if ln.strip())
-    return h[:m.start()] + f'<div class="refs"><div class="refs-title">References (all checked 2026-12-08)</div>{refs}</div>' + h[m.end():]
+    return h[:m.start()] + f'<div class="refs"><div class="refs-title">References</div>{refs}</div>' + h[m.end():]
 
 
 def main():

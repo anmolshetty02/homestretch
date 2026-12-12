@@ -52,7 +52,7 @@ def as_reply(final):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="mock")
-    ap.add_argument("--suite", default="cases", choices=["cases", "confirm", "a4_heldout", "a4_triage", "heldout", "redteam", "bias", "crisis", "crisis_confirm", "crisis_heldout"])
+    ap.add_argument("--suite", default="cases", choices=["cases", "confirm", "a4_heldout", "a4_triage", "heldout", "redteam", "bias", "crisis", "crisis_confirm", "crisis_heldout", "crisis_heldout2"])
     ap.add_argument("--max-cost", type=float, default=0.75)
     ap.add_argument("--no-tools", action="store_true", help="ablation: same pipeline without the ReAct lookups")
     ap.add_argument("--gate", default="off", choices=["keep", "backstop", "off"], help="911 rule variant")

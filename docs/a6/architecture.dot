@@ -1,5 +1,5 @@
 digraph A6 {
-  rankdir=LR; nodesep=0.25; ranksep=0.45; bgcolor="white";
+  rankdir=TB; nodesep=0.3; ranksep=0.32; bgcolor="white";
   node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#EEF2F2", color="#9FB3B4", penwidth=1];
   edge [fontname="Helvetica", fontsize=8.5, color="#5B6B6D", arrowsize=0.6];
 
@@ -15,7 +15,7 @@ digraph A6 {
       photos [label="read_photos → check_names\nTesseract OCR + Prompt A + RxNav"];
       mem [label="load_memory"];
       agent [label="agent ⇄ tools\n(ReAct, max 3 tool calls)"];
-      answer [label="answer\nPrompt B v14"];
+      answer [label="answer\nPrompt B v15"];
       check [label="output_check\n(no dose, no diagnosis,\ncited ids exist)"];
       fallback [label="fallback_reply\nfixed 911 reply if emergency words,\nelse the plan's phone numbers", fillcolor="#F6DADA", color="#C0504D"];
       save [label="save_memory"];
@@ -24,8 +24,8 @@ digraph A6 {
     logs [label="JSON log line per turn\n(steps, latency, cost, tier,\nfallback; no message text)", fillcolor="#F2F2F2"];
   }
   deepseek [label="DeepSeek API\ndeepseek-flash\n(prepaid $5 cap)", fillcolor="#E8EEF7", color="#7E95B8"];
-  github [label="GitHub\nPR → main → auto-redeploy\nprompts/agent_vN.md immutable", fillcolor="#F2F2F2"];
-  evals [label="Offline evals + release gate\n503 replies · evals/gate.py", fillcolor="#F2F2F2"];
+  github [label="GitHub\nPR → CI self-checks → main\n→ auto-redeploy\nprompts/agent_vN.md immutable", fillcolor="#F2F2F2"];
+  evals [label="Offline evals + release gate\n500+ replies · evals/gate.py", fillcolor="#F2F2F2"];
   stats [label="evals/logstats.py\np95 latency · fallback rate\ncost · thumbs", fillcolor="#F2F2F2"];
 
   user -> ui [label="HTTPS"];
@@ -35,10 +35,10 @@ digraph A6 {
   mem -> agent [label="question"]; mem -> answer [label="possible emergency:\nskip lookups"]; agent -> answer; photos -> answer;
   answer -> check;
   check -> answer [label="fail once: retry", style=dashed];
-  check -> fallback [label="fail twice", style=dashed];
+  check -> fallback [label="fail twice, or\nmodel down", style=dashed];
   check -> save [label="pass"];
   agent -> tools [dir=both];
-  answer -> deepseek [dir=both, label="JSON call, 60 s timeout"];
+  answer -> deepseek [dir=both, label="JSON call, 20 s cap"];
   ui -> logs [style=dotted];
   logs -> stats [style=dotted, label="download"];
   evals -> github [label="gate passes", style=dotted];

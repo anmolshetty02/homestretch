@@ -49,7 +49,7 @@ behind a lock. Streamlit Community Cloud allows up to about 2.7 GB, so 30 users 
 ## Live test (2026-12-10, https://homestretch-demo.streamlit.app, real DeepSeek Flash)
 
 Five browser sessions at once (Playwright), each: one "Something feels wrong?" check, then two Ask questions.
-15 turns, 0 errors, no exception on any page; every reply rendered with its sources and feedback box.
+15 turns at once (plus 1 earlier smoke-test turn: 16 in all), 0 errors, no exception on any page; every reply rendered with its sources and feedback box.
 
 | Turn | Replies | Time to reply (browser, end to end) |
 |---|---|---|

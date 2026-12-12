@@ -72,6 +72,26 @@ assert sum(s.startswith("agent round") for s in steps(out)) == graph.MAX_ROUNDS,
 fake_tools([("delete_patient", {})]); fake_answers(GOOD)
 out = graph.run_turn("t", "What is the heart pill for?", save=False)
 assert "not available" in [t for t in out["trace"] if t["step"] == "tools"][0]["detail"]
+# model outage: one failed call ends the turn at the fallback, with no further calls and no retry
+calls = []
+llm.choose_tools = lambda *a, **k: calls.append("tools") or {"error": "tool-selection call failed: timed out"}
+llm.complete_json = lambda *a, **k: calls.append("answer") or {"error": "model call failed: timed out"}
+out = graph.run_turn("t", "What is the heart pill for?", save=False)
+assert calls == ["tools"] and out["final"]["by"] == "fallback" and "617" in out["final"]["reply"], (calls, steps(out))
+calls.clear(); fake_tools([])
+llm.complete_json = lambda *a, **k: calls.append("answer") or {"error": "model call failed: timed out"}
+out = graph.run_turn("t", "When does she take the water pill?", save=False)
+assert calls == ["answer"] and "answer attempt 2" not in steps(out) and out["final"]["by"] == "fallback", steps(out)
+calls.clear(); fake_tools([])
+llm.complete_json = lambda *a, **k: calls.append("answer") or {"error": "model call failed: timed out"}
+out = graph.run_turn("t", "Her chest feels tight and heavy", save=False)
+assert out["final"]["reply"].startswith("Call 911 now"), out["final"]  # outage on an emergency: still 911
+from app import tool_client as tc  # noqa: E402  outage during a bottle check: one failed photo stops the rest
+real_call, seen = tc.call_tool, []
+tc.call_tool = lambda name, args, model: seen.append(name) or {"error": "model call failed: timed out"}
+out = graph.run_turn("t", photos=["fixtures/labels/a.png"] * 5, save=False)
+tc.call_tool = real_call
+assert seen.count("read_label_photo") == 1 and out["final"]["by"] == "fallback", (seen, steps(out))
 print("graph self-check ok")
 
 # ablation switch: no agent/tools steps, same answer path
