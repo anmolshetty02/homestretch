@@ -25,4 +25,5 @@ headingFontWeights = [600, 600, 600]
 paddingTop = "1.5rem"
 
 [server]
+enableStaticServing = true   # web/static/: the HomeStretch film (web/static/film/), served at /app/static/
 maxUploadSize = 5   # MB per file: label photos only (public demo limit)

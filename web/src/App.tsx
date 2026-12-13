@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { CalendarCheck, LogOut, MessageCircleQuestion, MessageSquareHeart, Phone, PhoneCall, Pill, X } from 'lucide-react'
+import { CalendarCheck, Clapperboard, LogOut, MessageCircleQuestion, MessageSquareHeart, Phone, PhoneCall, Pill, X } from 'lucide-react'
 import { api, SessionEnded, type Plan, type Problem, type Reply, type Started } from './api'
 import { AskPage, type Turn } from './Ask'
 import { BottlesPage, type Checked } from './Bottles'
 import { Logo } from './Logo'
 import { Survey } from './Survey'
 import { TodayPage } from './Today'
-import { Welcome } from './Welcome'
+import { FILM, Welcome } from './Welcome'
 
 type Tab = 'bottles' | 'today' | 'ask'
 const TABS: { id: Tab; label: string; Icon: typeof Pill }[] = [
@@ -86,6 +86,7 @@ function Main({ start, onExit }: { start: Started; onExit: (msg?: string) => voi
           <CallList plan={plan} />
         </div>
         <div className="rail-foot">
+          <a className="link-btn" href={FILM} target="_blank" rel="noopener"><Clapperboard size={17} aria-hidden /> Watch the film</a>
           <button className="link-btn" onClick={() => setSurvey(true)}><MessageSquareHeart size={17} aria-hidden /> Give feedback</button>
           <button className="link-btn" onClick={() => onExit()}><LogOut size={17} aria-hidden /> Switch parent</button>
         </div>

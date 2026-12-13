@@ -635,3 +635,10 @@ button.vial[aria-pressed='true'] .vial-body { box-shadow: inset 0 -10px 18px rgb
 .plan-sheet mark { background: var(--yellow-soft); box-shadow: 0 0 0 2px var(--yellow-line); border-radius: 4px; font-weight: 700; color: var(--ink); }
 @media (min-width: 760px) { .sheet-backdrop:has(.plan-sheet) { align-items: center; justify-content: center; }
   .plan-sheet { width: min(720px, calc(100% - 48px)); border-radius: 22px; } }
+
+/* the story film (web/static/film/) */
+.film { display: grid; gap: 14px; margin-top: 32px; padding: 20px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+.film h2 { display: flex; align-items: center; gap: 10px; font-size: 24px; }
+.film-frame { display: none; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: #2b2a28; }
+.film-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+@media (min-width: 760px) { .film-frame { display: block; } .film-open { justify-self: start; } }
