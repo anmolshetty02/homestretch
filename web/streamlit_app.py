@@ -44,6 +44,7 @@ warm_up()
 ss = st.session_state
 ss.setdefault("hs_answers", {})   # request id -> answer, the last few only
 ss.setdefault("hs_sessions", set())  # HomeStretch sessions this browser started; no other session can be used
+ss.setdefault("hs_uploads", set())   # plans this browser uploaded; only these can be confirmed here
 
 result = site()(key="homestretch", data={"responses": ss.hs_answers}, on_req_change=lambda: None)
 req = result.req
@@ -52,11 +53,15 @@ if isinstance(req, dict) and isinstance(req.get("id"), str) and req["id"][:40] n
     rid, op, payload = req["id"][:40], str(req.get("op") or ""), req.get("payload")
     payload = payload if isinstance(payload, dict) else {}
     try:
-        if op not in ("health", "parents", "start") and payload.get("session") not in ss.hs_sessions:
+        if op not in ("health", "parents", "start", "plan") and payload.get("session") not in ss.hs_sessions:
             raise core.HSError(404, "This session has ended. Please start again.")
+        if op == "start" and payload.get("upload") and payload["upload"] not in ss.hs_uploads:
+            raise core.HSError(404, "This upload has expired. Please upload the discharge paper again.")
         body = core.handle(op, payload)
         if op == "start":
             ss.hs_sessions.add(body["session"])
+        if op == "plan":
+            ss.hs_uploads.add(body["upload"])
         answer = {"ok": True, "body": body}
     except core.HSError as e:
         answer = {"ok": False, "status": e.status, "message": e.message}

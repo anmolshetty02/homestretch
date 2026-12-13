@@ -93,6 +93,54 @@ os.environ.pop("DEEPSEEK_API_KEY")
 if saved_key:
     os.environ["DEEPSEEK_API_KEY"] = saved_key
 
+# discharge paper upload: refused safely when nothing real is read; a confirmed plan runs the whole app
+import json as _json  # noqa: E402
+from app import discharge  # noqa: E402
+pdf = (core.ROOT / "docs/hardening/tester-packets/T5/discharge-sheet.pdf").read_bytes()
+from io import BytesIO  # noqa: E402
+from PIL import Image  # noqa: E402
+_buf = BytesIO()
+Image.new("RGB", (2, 1), "white").save(_buf, "JPEG")
+try:  # the 2x1 px photo a broken resize once sent: refused, not read as nothing
+    core.bottles(core.start(patient="testers/t05")["session"], [], [_buf.getvalue()])
+    raise AssertionError("a 2x1 photo must be refused")
+except core.HSError as e:
+    assert e.status == 400 and "too small" in e.message, e.message
+for bad, status in (([b"<svg>"], 400), ([], 400), ([pdf] * 6, 400), ([pdf], 422)):  # mock model reads no medicines: 422
+    try:
+        core.upload_plan(bad)
+        raise AssertionError("must refuse")
+    except core.HSError as e:
+        assert e.status == status, (e.status, e.message)
+try:
+    core.start(upload="up-000000000000")
+    raise AssertionError("an unknown upload must be refused")
+except core.HSError as e:
+    assert e.status == 404
+text = discharge.sheet_text([core.ROOT / "docs/hardening/tester-packets/T5/discharge-sheet.pdf"])
+truth = _json.loads((core.ROOT / "fixtures/testers/t05.json").read_text())["care_plan"]
+raw = {"patient": {"name": "Pat Reynolds", "age": 87, "discharged_days_ago": 4},
+       "medications": truth["medications"], "stopped": truth["stopped_medications"],
+       "instructions": [{"kind": i["id"].split("-")[0], "text": i["text"]} for i in truth["instructions"]],
+       "warning_signs": truth["warning_signs"], "contacts": truth["contacts"],
+       "appointments": [{"with": "Dr. Patel", "when": "in 3 days at 10:30 in the morning", "where": "Back Bay Heart Clinic"}]}
+fx, _ = discharge.build_plan(raw, text)
+core.PENDING["up-0123456789ab"] = fx
+up = core.start(upload="up-0123456789ab", pronoun="she", inline_samples=True)
+assert up["plan"]["name"] == "Pat" and up["plan"]["pronouns"]["she"] == "she" and up["plan"]["day"] == 5, up["plan"]["day"]
+assert up["plan"]["samples"] == [] and core.SESSIONS[up["session"]]["patient"].startswith("uploads/up-")
+assert "up-0123456789ab" not in core.PENDING, "a confirmed upload is used once"
+assert core.ask(up["session"], "Can she take Aleve?")["kind"] == "reply"
+for bad in ("uploads/../p001", "uploads/up-xyz", "uploads/up-0123456789ab/../../x"):
+    try:
+        core.load_patient(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+# a contact id used in place of the number gets the plan's number, never a hole ("her pharmacy is.")
+_c = [{"id": "contact-2", "phone": "617-555-0123"}]
+assert core.cite(core.with_numbers("For dose questions, her pharmacy is [contact-2].", _c))[0] == "For dose questions, her pharmacy is 617-555-0123."
+assert core.cite(core.with_numbers("Call 617-555-0123 [contact-2].", _c))[0] == "Call 617-555-0123."
 # pronouns come from the file, "they" when it has none; dates follow the real calendar
 from datetime import datetime as _dt  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402

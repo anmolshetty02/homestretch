@@ -60,6 +60,8 @@ async def unexpected(_request, exc):  # never a traceback to the visitor
 class Start(BaseModel):
     code: str | None = Field(default=None, max_length=8)
     patient: str | None = Field(default=None, max_length=32)
+    upload: str | None = Field(default=None, max_length=16)   # a plan read from an uploaded paper, now confirmed
+    pronoun: str | None = Field(default=None, pattern="^(she|he|they)$")
 
 
 class Ask(BaseModel):
@@ -91,7 +93,13 @@ def parents():
 
 @app.post("/api/start")
 def start(body: Start):
-    return core.start(body.code, body.patient)
+    return core.start(body.code, body.patient, upload=body.upload, pronoun=body.pronoun)
+
+
+@app.post("/api/plan")
+def plan(files: list[UploadFile] = File(default=[])):
+    """One PDF or up to 5 page photos of a discharge paper -> the plan read from it, for the caregiver to check."""
+    return core.upload_plan([up.file.read(MAX_PHOTO_BYTES + 1) for up in files[:core.MAX_SHEET_FILES + 1]])
 
 
 @app.get("/api/samples/{patient_key}/{index}")

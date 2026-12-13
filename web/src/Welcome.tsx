@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Loader2 } from 'lucide-react'
-import { api, type Parent, type Started } from './api'
+import { api, type Parent, type PlanRead, type Started } from './api'
 import { Logo } from './Logo'
+import { PlanReview, UploadPaper } from './PlanUpload'
 
 /** Three amber pharmacy bottles; the auxiliary stickers land on them one after another. Tap one to see why. */
 function Bottles() {
@@ -50,6 +51,7 @@ export function Welcome({ onStart }: { onStart: (s: Started) => void }) {
   const [error, setError] = useState('')
   const [waking, setWaking] = useState(false)
   const [ai, setAi] = useState<string>('')
+  const [read, setRead] = useState<PlanRead | null>(null)
 
   useEffect(() => {
     const slow = setTimeout(() => setWaking(true), 2500) // a free host may be asleep: say so instead of looking broken
@@ -76,6 +78,8 @@ export function Welcome({ onStart }: { onStart: (s: Started) => void }) {
     start({ code: code.trim() }, 'code')
   }
 
+  if (read) return <PlanReview read={read} onBack={() => setRead(null)} onStart={onStart} />
+
   return (
     <div className="welcome">
       <header className="welcome-top">
@@ -97,6 +101,8 @@ export function Welcome({ onStart }: { onStart: (s: Started) => void }) {
         </div>
         <Bottles />
       </section>
+
+      <UploadPaper disabled={busy !== null} onRead={(r) => { setRead(r); window.scrollTo({ top: 0 }) }} />
 
       <section className="start" aria-labelledby="start-title">
         <div className="start-parents">

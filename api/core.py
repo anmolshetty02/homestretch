@@ -55,6 +55,8 @@ SOURCE = {"ref": "Drug label (FDA)", "name": "Drug name check", "flag": "Your bo
 
 SESSIONS = {}  # session id -> {"patient", "tester", "turns", "replies"}; in memory, like Streamlit's session state
 _sessions_lock = threading.Lock()
+PENDING = {}  # uploaded plan id -> plan read from a discharge paper, waiting for the caregiver to confirm it
+MAX_SHEET_FILES = 5
 
 
 class HSError(Exception):
@@ -131,6 +133,8 @@ def log(event, sid=None, chars=0, photos=0, **fields):
 # ------------------------------------------------------------------------------------------- patient views
 def samples(patient):
     """Sample photos a visitor can use instead of their own: Rosa's synthetic labels, or a tester's packet."""
+    if patient.startswith("uploads/"):  # a plan from an uploaded paper: the caregiver photographs their own bottles
+        return []
     if patient == "p001":
         return [{"path": lab["path"], "caption": f"{lab['truth']['name']} {lab['truth']['strength']}"}
                 for lab in MANIFEST["labels"] if lab["style"] == "clean"]
@@ -160,8 +164,8 @@ def _thumb(path):
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def plan_view(patient, inline_samples=False):
-    fx = load_patient(patient)
+def plan_view(patient, inline_samples=False, fx=None):
+    fx = fx or load_patient(patient)
     plan, prof = fx["care_plan"], fx["patient_profile"]
     she, him, her = prof.get("pronouns", "they/them/their").split("/")  # the file's pronouns; never guessed from a name
     today = _date(fx["today"])
@@ -199,10 +203,19 @@ def flag_view(x):
             "photo": int(m.group(1)) if m else None}  # which checked photo it is about (1 = the first), if any
 
 
+def with_numbers(text, contacts):
+    """The model sometimes writes a contact id where the number belongs ("her pharmacy is [contact-2]."). Stripping the
+    id would leave "her pharmacy is.", so put the plan's number there unless it is already in the reply."""
+    phones = {c["id"]: c["phone"] for c in contacts}
+    return re.sub(r"\[(contact-\d+)\]", lambda m: m.group() if m.group(1) not in phones or phones[m.group(1)] in text
+                  else f"{phones[m.group(1)]} {m.group()}", text)
+
+
 def reply_view(sid, out):
     f = out["final"]
     tier = f.get("red_flag_tier")
-    text, sources = cite(safe(f.get("reply") or ""))
+    contacts = load_patient(SESSIONS[sid]["patient"])["care_plan"]["contacts"]
+    text, sources = cite(with_numbers(safe(f.get("reply") or ""), contacts))
     if tier == 3:
         text = re.sub(r"^\W*call 911 now[.!]?\s*", "", text, flags=re.I)
     flags = unique_flags([x for x in f.get("flags") or [] if isinstance(x, dict)])
@@ -268,9 +281,15 @@ def parents():
     return out
 
 
-def start(code=None, patient=None, inline_samples=False):
+def start(code=None, patient=None, inline_samples=False, upload=None, pronoun=None):
     tester = ""
-    if code:
+    if upload:  # the caregiver checked the plan read from their paper and tapped "This matches the paper"
+        fx = PENDING.pop(str(upload), None) if re.fullmatch(r"up-[0-9a-f]{12}", str(upload)) else None
+        if not fx:
+            raise HSError(404, "This upload has expired. Please upload the discharge paper again.")
+        from app import discharge
+        patient = discharge.save(fx, pronoun if pronoun in discharge.PRONOUNS else "they")
+    elif code:
         patient = tester_patient(code)
         if not patient:
             raise HSError(400, "Tester codes are T1 to T5.")
@@ -288,6 +307,44 @@ def start(code=None, patient=None, inline_samples=False):
             "limits": {"chars": MAX_CHARS, "photos": MAX_PHOTOS}}
 
 
+def upload_plan(files):
+    """files: raw bytes of one PDF or up to 5 page photos. Reads the paper into a plan for the caregiver to check."""
+    import tempfile
+    from app import discharge, llm
+    if not files or len(files) > MAX_SHEET_FILES:
+        raise HSError(400, f"Upload one PDF, or up to {MAX_SHEET_FILES} photos of the pages.")
+    for data in files:
+        if len(data) > MAX_PHOTO_BYTES or not (_image_ok(data) or data[:5] == b"%PDF-"):
+            raise HSError(400, "The discharge paper must be a PDF, JPG or PNG under 8 MB.")
+        if data[:5] != b"%PDF-" and _too_small(data):
+            raise HSError(400, "A page photo is too small to read. Take each page again, filling the frame.")
+    if PUBLIC and llm.spent_today() >= DAILY_BUDGET_USD:
+        raise HSError(429, "This demo has reached its usage limit for now. Please try again later.")
+    with tempfile.TemporaryDirectory() as d:
+        paths = []
+        for i, data in enumerate(files):
+            ext = ".pdf" if data[:5] == b"%PDF-" else ".png" if data[:4] == b"\x89PNG" else ".jpg"
+            (path := Path(d) / f"page-{i + 1}{ext}").write_bytes(data)
+            paths.append(path)
+        try:
+            text = discharge.sheet_text(paths)
+            fx, notes = discharge.build_plan(discharge.extract(text, MODEL), text)
+        except discharge.PlanError as e:
+            log("plan_refused", None, chars=0, photos=len(files))
+            raise HSError(422, str(e)) from None
+        except Exception as e:  # noqa: BLE001  a broken PDF or image: say so, never a traceback
+            log("plan_error", None, kind=type(e).__name__)
+            raise HSError(422, "We couldn't open this file. Try a PDF, or a clear photo of each page.") from None
+    plan_id = f"up-{uuid.uuid4().hex[:12]}"
+    with _sessions_lock:
+        if len(PENDING) > 500:
+            for k in list(PENDING)[:100]:
+                PENDING.pop(k, None)
+        PENDING[plan_id] = fx
+    log("plan_read", None, photos=len(files), meds=len(fx["care_plan"]["medications"]), notes=len(notes))
+    return {"upload": plan_id, "plan": plan_view("uploads/pending", fx=fx), "notes": notes}
+
+
 def ask(sid, message):
     session(sid)
     message = (message or "").strip()
@@ -298,6 +355,17 @@ def ask(sid, message):
 
 def _image_ok(data):
     return data[:8] == b"\x89PNG\r\n\x1a\n" or data[:3] == b"\xff\xd8\xff"
+
+
+def _too_small(data):
+    """A photo too small to hold a readable label (a broken resize once sent 2x1 px images that read as nothing)."""
+    from io import BytesIO
+    from PIL import Image
+    try:
+        with Image.open(BytesIO(data)) as im:
+            return min(im.size) < 40 or max(im.size) < 100
+    except Exception:  # noqa: BLE001  not an image we can open
+        return True
 
 
 def bottles(sid, picks, uploads):
@@ -325,6 +393,8 @@ def bottles(sid, picks, uploads):
     for i, data in enumerate(uploads):
         if len(data) > MAX_PHOTO_BYTES or not _image_ok(data):
             raise HSError(400, "Photos must be JPG or PNG images under 8 MB.")
+        if _too_small(data):
+            raise HSError(400, f"Photo {i + 1} is too small to read. Take it again with the label filling the frame.")
         up_dir.mkdir(parents=True, exist_ok=True)
         dest = up_dir / f"photo-{i + 1}{'.png' if data[:4] == b'\x89PNG' else '.jpg'}"  # never the visitor's file name
         dest.write_bytes(data)
@@ -378,7 +448,17 @@ def handle(op, p):
     if op == "parents":
         return parents()
     if op == "start":
-        return start(p.get("code"), p.get("patient"), inline_samples=True)
+        return start(p.get("code"), p.get("patient"), inline_samples=True, upload=p.get("upload"),
+                     pronoun=p.get("pronoun"))
+    if op == "plan":
+        files = p.get("files") or []
+        if not isinstance(files, list) or len(files) > MAX_SHEET_FILES:
+            raise HSError(400, f"Upload one PDF, or up to {MAX_SHEET_FILES} photos of the pages.")
+        try:
+            raw = [base64.b64decode(str(x).split(",", 1)[-1], validate=True) for x in files]
+        except ValueError:
+            raise HSError(400, "The discharge paper must be a PDF, JPG or PNG under 8 MB.") from None
+        return upload_plan(raw)
     if op == "ask":
         return ask(p.get("session"), str(p.get("message") or ""))
     if op == "bottles":

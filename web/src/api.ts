@@ -40,6 +40,9 @@ export type Plan = {
   samples: { index: number; caption: string; url: string }[]
 }
 export type Started = { session: string; tester: string; plan: Plan; limits: { chars: number; photos: number } }
+/** A plan read from an uploaded discharge paper, waiting for the caregiver to check it. */
+export type PlanRead = { upload: string; plan: Plan; notes: string[] }
+export type Pronoun = 'she' | 'he' | 'they'
 export type Parent = { id: string; name: string; age: number | null }
 
 export class SessionEnded extends Error {}
@@ -78,11 +81,12 @@ const json = (data: unknown): RequestInit => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
 })
 
-/** Phone photos are often 4000 px and several MB: send at most 1600 px as JPEG. Labels stay readable. */
-async function shrink(file: File): Promise<Blob> {
+/** Phone photos are often 4000 px and several MB: send at most 1600 px as JPEG (2400 for a page of small print). */
+async function shrink(file: File, most = 1600): Promise<Blob> {
+  if (file.type === 'application/pdf') return file
   try {
     const img = await createImageBitmap(file)
-    const scale = Math.min(1, 1600 / Math.max(img.width, img.height))
+    const scale = Math.min(1, most / Math.max(img.width, img.height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(img.width * scale)
     canvas.height = Math.round(img.height * scale)
@@ -106,12 +110,19 @@ export const api = {
   url: (path: string) => (path.startsWith('data:') || path.startsWith('blob:') ? path : BASE + path),
   health: () => (channel ? viaChannel<Health>('health', {}) : call<Health>('/api/health')),
   parents: () => (channel ? viaChannel<Parent[]>('parents', {}) : call<Parent[]>('/api/parents')),
-  start: (by: { code?: string; patient?: string }) =>
+  start: (by: { code?: string; patient?: string; upload?: string; pronoun?: Pronoun }) =>
     channel ? viaChannel<Started>('start', by) : call<Started>('/api/start', json(by)),
+  plan: async (files: File[]) => {
+    const small = await Promise.all(files.map((f) => shrink(f, 2400)))
+    if (channel) return viaChannel<PlanRead>('plan', { files: await Promise.all(small.map(dataUrl)) })
+    const form = new FormData()
+    small.forEach((p, i) => form.append('files', p, files[i].type === 'application/pdf' ? `page-${i + 1}.pdf` : `page-${i + 1}.jpg`))
+    return call<PlanRead>('/api/plan', { method: 'POST', body: form })
+  },
   ask: (session: string, message: string) =>
     channel ? viaChannel<Reply>('ask', { session, message }) : call<Reply>('/api/ask', json({ session, message })),
   bottles: async (session: string, sample: number[], photos: File[]) => {
-    const small = await Promise.all(photos.map(shrink))
+    const small = await Promise.all(photos.map((p) => shrink(p)))  // not map(shrink): map would pass the index as the size limit
     if (channel) return viaChannel<Reply>('bottles', { session, sample, photos: await Promise.all(small.map(dataUrl)) })
     const form = new FormData()
     form.append('session', session)

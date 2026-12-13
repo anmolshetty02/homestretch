@@ -16,9 +16,9 @@ jobs:
           python-version: "3.14"
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
-      - run: pip install -r requirements.txt
+      - run: pip install -r api/requirements.txt  # the app's packages plus the website API's (FastAPI)
       - name: Self-checks (mock model)
         run: |
-          for m in app.test_tools app.test_graph app.test_mcp app.test_ui app.test_security evals.checks evals.providers evals.logstats; do
+          for m in app.test_tools app.test_graph app.test_mcp app.test_ui app.test_security app.discharge api.test_api evals.checks evals.providers evals.logstats; do
             echo "== $m"; python -m "$m" || exit 1
           done

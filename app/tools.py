@@ -25,11 +25,13 @@ import retrieval_check as rc  # noqa: E402
 from query_expansion import expand  # noqa: E402
 from memory_check import EMPTY_RECORD, INSTRUCTIONS, RECORD_TASK  # noqa: E402
 
-PATIENT = re.compile(r"^(p\d{3}|synthea/s\d{2}|testers/t\d{2})$")  # p001 = Rosa (the app); synthea/s01..s20 = A2 held-out; testers/t01..t05 = A5 user tests
+PATIENT = re.compile(r"^(p\d{3}|synthea/s\d{2}|testers/t\d{2}|uploads/up-[0-9a-f]{12})$")  # p001 = Rosa (the app); synthea/s01..s20 = A2 held-out; testers/t01..t05 = A5 user tests; uploads/up-* = a plan read from an uploaded discharge paper (app/discharge.py)
 
 
 @functools.lru_cache(maxsize=None)
 def _fixture_text(patient):
+    if patient.startswith("uploads/"):  # written once by app/discharge.save, never changed
+        return (PLANS / f"{patient.split('/')[1]}.json").read_text()
     return (ROOT / "fixtures" / f"{patient}.json").read_text()
 
 
@@ -37,7 +39,7 @@ def load_patient(patient="p001"):
     """A synthetic patient's fixture (profile, care plan, known-correct cabinet diff) by name. Not cached as a whole:
     with HS_REAL_DATES the dates follow the clock, so a server running past midnight moves on to the next day."""
     if not isinstance(patient, str) or not PATIENT.match(patient):
-        raise ValueError(f"unknown patient {patient!r}: use p001, synthea/s01..s20 or testers/t01..t05")
+        raise ValueError(f"unknown patient {patient!r}: use p001, synthea/s01..s20, testers/t01..t05 or an uploaded plan")
     text = _fixture_text(patient)
     return json.loads(_to_real_dates(text) if os.environ.get("HS_REAL_DATES") == "1" else text)
 
@@ -67,6 +69,7 @@ def _to_real_dates(text):
 
 FIXTURE = load_patient("p001")
 SESSIONS = ROOT / "app" / "sessions"
+PLANS = SESSIONS / "plans"  # plans read from uploaded discharge papers
 RXNAV_CACHE = ROOT / "app" / ".cache_rxnav.json"
 TOP_K = 5  # design.md §E round 5: hybrid + expansion, reranked, top 5, bge-base, no gate
 PLAN_ID = re.compile(r"^[a-z]+-\d+$")  # med-1, stopped-1, avoid-1, warn-4, contact-2, ... (A5 F4)

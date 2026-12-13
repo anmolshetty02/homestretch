@@ -241,3 +241,6 @@ utc_time,run,model_key,model,calls,cached_calls,input_hit,input_miss,output,reas
 2026-12-11 02:42,pipeline-gateoff_deepseek-flash_1210-2140_crisis_heldout,deepseek-flash,deepseek-flash,86,33,52992,11401,4433,0,0.1480,0.0091
 2026-12-11 02:43,pipeline-gateoff_deepseek-flash_1210-2142_crisis_heldout2,deepseek-flash,deepseek-flash,87,32,46458,16996,3965,0,0.1400,0.0101
 2026-12-11 02:44,poison_deepseek-flash_1210-2143,deepseek-flash,deepseek-flash,51,20,46292,25300,2899,0,,0.0113
+2026-12-13 07:13,plan-extract_deepseek-flash_1213-0212,deepseek-flash,deepseek-flash,5,0,3072,4513,5702,0,,0.0082
+2026-12-13 07:19,plan-extract_deepseek-flash_1213-0219,deepseek-flash,deepseek-flash,5,5,0,0,0,0,,0.0000
+2026-12-13 07:19,plan-extract_deepseek-flash_1213-021953,deepseek-flash,deepseek-flash,5,5,0,0,0,0,,0.0000

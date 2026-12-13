@@ -44,6 +44,22 @@ component's data. A browser can only use the HomeStretch sessions it started.
 | `GET /api/open-items` | The bottle problems still open in this session's memory |
 | `POST /api/feedback`, `/api/survey` | Thumbs and the four-question survey, to the same files as the Streamlit app |
 
+## Upload a discharge paper (added 2026-12-13)
+
+The welcome page takes the hospital's discharge instructions (one PDF, or a photo of each page, up to 5). The flow:
+
+1. `api/core.upload_plan` reads the text (a PDF's own text, or Tesseract on photos turned upright) and Prompt C
+   (`prompts/plan_extract_v1.md`) copies it into the same plan format as `fixtures/testers/*.json`.
+2. `app/discharge.build_plan` keeps only what is on the paper: medicine names and doses, warning signs, and phone
+   numbers digit for digit. A paper with no call-911 sign is refused. Anything left out is listed for the caregiver.
+3. The caregiver checks every line on **Check what we read**, picks she / he / they, and taps **This matches the paper**.
+   Only then is the plan saved (`app/sessions/plans/up-<id>.json`, patient id `uploads/up-<id>`) and a session started.
+   A browser can confirm only plans it uploaded; each upload is used once.
+
+Tested on the five A5 tester sheets: `python -m evals.plan_extract --model deepseek-flash` (5/5 pass every gate:
+every 911 sign, medicine name and dose, phone number, stopped medicine; under 1 cent). Not tested: real phone photos
+of paper, other hospitals' layouts, handwriting.
+
 ## Same safety rules as the Streamlit app
 
 - Model fixed to `deepseek-flash` when `HS_PUBLIC=1`; 20 s per model call; one failure ends the turn at the fallback.
