@@ -29,7 +29,7 @@ export type Med = {
 export type Contact = { id: string; name: string; phone: string; hours?: string; tel: string }
 export type Plan = {
   id: string; name: string; full_name: string; age: number | null
-  pronouns: { she: string; him: string; her: string }
+  pronouns: { she: string; him: string; her: string; shes: string; s: string }
   day: number; today: string; discharged: string
   medications: Med[]
   stopped: { id: string; name: string; note: string }[]

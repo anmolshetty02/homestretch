@@ -7,12 +7,20 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 src = ast.parse((Path(__file__).parent / "ui.py").read_text())                  # the text helpers alone, without running the app
-ns = {"re": __import__("re")}
-exec(compile(ast.Module([n for n in src.body if getattr(n, "name", None) in ("cite", "safe", "plain", "unique_flags")
-                         or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "SOURCE")], []), "ui", "exec"), ns)
-assert ns["cite"]("may be needed [ref-1][ref-2]. Still there [flag-1][stopped-1].") == \
-    ("may be needed. Still there.", ["drug label (FDA)", "your bottle photos", "discharge plan"]), ns["cite"]("x [ref-1]")
-assert ns["cite"]("furosemide [flag-1] and [flag-2].")[0] == "furosemide.", ns["cite"]("furosemide [flag-1] and [flag-2].")
+ns = {"re": __import__("re"), "tools": __import__("app.tools").tools}
+exec(compile(ast.Module([n for n in src.body if getattr(n, "name", None) in ("cite", "safe", "plain", "unique_flags", "best_lines")
+                         or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) in ("TAG", "SUP"))], []), "ui", "exec"), ns)
+body, notes = ns["cite"]("May be needed [ref-1][ref-2]. Still there [flag-1][stopped-1].")
+assert body == "May be needed¹ ². Still there³ ⁴." and notes["flag-1"] == (3, [("flag-1", "Still there.")]), (body, notes)
+assert ns["cite"]("Ask:\n- [flag-1] The old bottle is here. Say: ok.")[0] == "Ask:\n- The old bottle is here¹. Say: ok.", \
+    ns["cite"]("Ask:\n- [flag-1] The old bottle is here. Say: ok.")
+body, notes = ns["cite"]("Take it [med-1][ref-1]. Stop the old one [stopped-1].", lambda i: "label" if i.startswith("ref") else "plan")
+assert body == "Take it¹ ². Stop the old one¹." and [i for i, _ in notes["plan"][1]] == ["med-1", "stopped-1"], (body, notes)
+assert ns["cite"]("furosemide [flag-1] and [flag-2].")[0] == "furosemide¹ ².", ns["cite"]("furosemide [flag-1] and [flag-2].")
+assert ns["cite"]("Low potassium [ref-1]. Take it with food [ref-1].")[0] == "Low potassium¹. Take it with food¹.", "same source, same number"
+label = "Furosemide is a potent diuretic. It may cause hypokalemia; check serum potassium periodically. Store at room temperature."
+assert ns["best_lines"](label, "The water pill can lower potassium, so the clinic checks potassium.").startswith("It may cause hypokalemia"), \
+    ns["best_lines"](label, "potassium")
 assert ns["cite"]("call the pharmacy.\n3. [flag-1] and [flag-2] There are two")[0] == "call the pharmacy.\n3. There are two", \
     ns["cite"]("call the pharmacy.\n3. [flag-1] and [flag-2] There are two")
 assert ns["plain"]("Two carvedilol bottles: cab-1 and cab-3 (Coreg) [med-1].") == "Two carvedilol bottles: photo 1 and photo 3 (Coreg).", \
@@ -35,6 +43,10 @@ at.sidebar.selectbox[0].set_value("mock").run()
 assert any("Day 5 of 30" in p.text for p in at.get("progress")), "day progress missing"
 
 at.segmented_control(key="page").set_value("Today").run()
+from datetime import datetime, timedelta  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+due = f"In 3 days, {datetime.now(ZoneInfo('America/New_York')) + timedelta(days=3):%A}"
+assert any(due in m.value for m in at.markdown), f"appointment must be dated from the real today: {due}"
 at.text_input(key="said").set_value("Her chest feels tight and she's gasping")     # Today: something feels wrong
 next(b for b in at.button if b.label == "Check this now").click()                                                             # a form's text and submit go in one run
 at.run()
@@ -42,7 +54,8 @@ assert at.session_state["wrong_out"]["final"]["red_flag_tier"] == 3 and len(at.e
 assert not at.exception, at.exception
 
 at.segmented_control(key="page").set_value("Ask").run()                          # Ask: a starter question
-at.pills(key="starter").set_value("Does the water pill make her lose potassium?").run()
+assert "Can they take Advil for their knee?" in at.pills(key="starter").options, "no pronouns in the file: they"
+at.pills(key="starter").set_value("Does the water pill make them lose potassium?").run()
 assert not at.exception, at.exception
 assert len(at.chat_message) >= 4, len(at.chat_message)                           # wrong-box turn + starter turn
 assert not any("DeltaGenerator" in str(getattr(e, "value", "")) for e in at.main), "Streamlit magic leaked output"

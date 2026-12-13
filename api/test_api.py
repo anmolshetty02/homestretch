@@ -38,6 +38,10 @@ r = c.post("/api/ask", json={"session": sid, "message": "her chest hurts and she
 assert r["tier"] == 3, "an emergency message gets the 911 tier"
 r = c.post("/api/bottles", data={"session": sid, "sample": "0,1"}).json()
 assert r["kind"] == "reply"
+# a tester's packet photos must reach the label reader (it only opens fixtures/labels/ and uploads)
+for n in (1, 2):
+    got = tools.read_label_photo(str((tools.SESSIONS / "uploads" / sid / f"sample-{n}.png").relative_to(tools.ROOT)))
+    assert "error" not in got, got
 assert isinstance(c.get(f"/api/open-items?session_id={sid}").json(), list)
 
 assert c.post("/api/feedback", json={"session": sid, "reply": r["id"], "thumbs": "up"}).json()["ok"]
@@ -89,4 +93,11 @@ os.environ.pop("DEEPSEEK_API_KEY")
 if saved_key:
     os.environ["DEEPSEEK_API_KEY"] = saved_key
 
+# pronouns come from the file, "they" when it has none; dates follow the real calendar
+from datetime import datetime as _dt  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+assert core.plan_view("p001")["pronouns"]["shes"] == "they're", core.plan_view("p001")["pronouns"]
+assert core.plan_view("testers/t04")["pronouns"]["she"] == "he" and core.plan_view("testers/t05")["pronouns"]["she"] == "she"
+_now = _dt.now(ZoneInfo("America/New_York"))
+assert core.plan_view("testers/t05")["today"] == f"{_now:%A, %B} {_now.day}", core.plan_view("testers/t05")["today"]
 print("API self-check ok")

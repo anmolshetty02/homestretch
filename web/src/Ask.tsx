@@ -10,7 +10,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export function AskPage({ plan, session, thread, limit, onAsk }: {
   plan: Plan; session: string; thread: Turn[]; limit: number; onAsk: (msg: string) => Promise<void>
 }) {
-  const { she, him, her } = plan.pronouns
+  const { she, him, her, shes } = plan.pronouns
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -48,7 +48,7 @@ export function AskPage({ plan, session, thread, limit, onAsk }: {
     <div className="page page-ask">
       <header className="page-head">
         <h1>Ask about {cap(plan.name)}'s care</h1>
-        <p>Medicines, the plan, or how {she}'s feeling. Answers come only from {her} discharge plan and the official drug labels, and say when to call someone instead.</p>
+        <p>Medicines, the plan, or how {shes} feeling. Answers come only from {her} discharge plan and the official drug labels, and say when to call someone instead.</p>
       </header>
 
       <div className="thread" aria-live="polite">

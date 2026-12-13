@@ -11,7 +11,7 @@ const SLOTS = ['Morning', 'Afternoon', 'Evening'] as const
 function SomethingWrong({ plan, session, reply, onCheck, limit }: {
   plan: Plan; session: string; reply: Reply | null; limit: number; onCheck: (msg: string) => Promise<void>
 }) {
-  const { she, him } = plan.pronouns
+  const { she, him, shes, s } = plan.pronouns
   const [said, setSaid] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -28,7 +28,7 @@ function SomethingWrong({ plan, session, reply, onCheck, limit }: {
       <form onSubmit={submit} className="wrong-form">
         <div className="input-mic">
           <input value={said} onChange={(e) => setSaid(e.target.value)} maxLength={limit}
-            placeholder={`${cap(she)}'s dizzy when ${she} stands up`} aria-label="Describe what you're seeing" />
+            placeholder={`${cap(shes)} dizzy when ${she} stand${s} up`} aria-label="Describe what you're seeing" />
           <MicButton onText={(t) => { setNote(''); setSaid(t.slice(0, limit)) }} onError={setNote} />
         </div>
         <button className="btn btn-primary" disabled={!said.trim() || busy}>

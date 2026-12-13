@@ -206,6 +206,9 @@ def main(skip=0, n_patients=N_PATIENTS, folder="synthea", prefix="s", testers=Fa
             expected.append({"label": "not_on_list", "cabinet_ref": otc_id})
 
         care_plan = {k: v for k, v in template.items()}
+        visit = f"{discharge + timedelta(days=7):%A, %B %-d, %Y}"  # Rosa's gap: follow-up a week after discharge
+        care_plan["appointments"] = [{**a, "when": re.sub(r"^\w+day, \w+ \d+, \d{4}", visit, a["when"])}
+                                     for a in template["appointments"]]
         care_plan["medications"] = [{k: v for k, v in m.items() if k not in ("key", "_was", "strength")} for m in plan_meds]
         care_plan["stopped_medications"] = [{k: v for k, v in s.items() if k not in ("key", "strength", "when")} for s in stopped]
         fixture = {

@@ -6,6 +6,8 @@ import time
 from datetime import date
 
 import requests
+from langsmith import traceable
+from langsmith.run_helpers import get_current_run_tree
 
 from evals.checks import parse_reply
 from evals.providers import cost_usd, get_entry, get_provider
@@ -16,8 +18,16 @@ USAGE = []  # one row per real call: purpose, model, latency, cost (read by the 
 
 
 def _log(purpose, model, latency, usage, cached):
-    USAGE.append({"purpose": purpose, "model": model, "latency_s": round(latency, 2), "cached": cached, "usage": usage,
-                  "cost_usd": cost_usd(usage, get_entry(model).get("price")) or 0.0, "day": date.today()})
+    row = {"purpose": purpose, "model": model, "latency_s": round(latency, 2), "cached": cached, "usage": usage,
+           "cost_usd": cost_usd(usage, get_entry(model).get("price")) or 0.0, "day": date.today()}
+    USAGE.append(row)
+    run = get_current_run_tree()  # None unless LangSmith tracing is on (the app turns it on when a key is set)
+    if run is not None:
+        u = usage or {}
+        run.name = purpose
+        run.set(usage_metadata={"input_tokens": u.get("prompt_tokens") or 0, "output_tokens": u.get("completion_tokens") or 0,
+                                "total_tokens": u.get("total_tokens") or 0, "total_cost": 0.0 if cached else row["cost_usd"]},
+                metadata={"ls_model_name": model, "cached": cached, "latency_s": row["latency_s"]})
 
 
 def spent_today():
@@ -43,6 +53,7 @@ def _capped(provider):
     return provider
 
 
+@traceable(run_type="llm", name="model call")
 def complete_json(messages, model, purpose, temperature=0.3, repeat=0):
     """One JSON-mode call. Returns the parsed object, or {"error": ...}."""
     if model == "mock" and _mock_json(purpose) is not None:
@@ -72,6 +83,7 @@ def _mock_tool_choice(messages, tools):
                                             for i, (n, a) in enumerate(calls)]}
 
 
+@traceable(run_type="llm", name="tool_choice")
 def choose_tools(messages, tools, model, temperature=0.0):
     """One tool-calling turn. Returns the assistant message: {"content", "tool_calls": [...]}, or {"error": ...}."""
     if model == "mock":

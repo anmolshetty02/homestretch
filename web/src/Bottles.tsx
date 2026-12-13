@@ -51,7 +51,8 @@ export function BottlesPage({ session, plan, limit, result, checked, onResult, o
 
   const total = picked.size + files.length
   const toggle = (i: number) => setPicked((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })
-  const all = picked.size === plan.samples.length
+  const most = Math.max(0, Math.min(plan.samples.length, limit - files.length))  // never more than one check allows
+  const all = picked.size > 0 && picked.size >= most
   const addFiles = (list: FileList | null) => {
     if (!list) return
     setFiles((f) => [...f, ...Array.from(list).filter((x) => /^image\/(png|jpe?g)$/.test(x.type))])
@@ -103,7 +104,8 @@ export function BottlesPage({ session, plan, limit, result, checked, onResult, o
         {!failed && (
           <div className="tally" aria-hidden>
             <span className="tally-item tally-stop"><strong>{problems.length}</strong> to sort out</span>
-            <span className="tally-item tally-ok"><strong>{ok.length}</strong> match the plan</span>
+            {ok.length > 0 && (  // only bottles the check marked as matching; never "0 match" beside a reply that lists them
+              <span className="tally-item tally-ok"><strong>{ok.length}</strong> match the plan</span>)}
           </div>
         )}
         {!failed && <Cabinet photos={checked} stickers={stickers} />}
@@ -177,8 +179,8 @@ export function BottlesPage({ session, plan, limit, result, checked, onResult, o
               <h3>No photos? Use {cap(plan.name)}'s sample bottles</h3>
               <p className="muted">Synthetic label photos, made for testing.</p>
             </div>
-            <button className="btn btn-quiet" onClick={() => setPicked(all ? new Set() : new Set(plan.samples.map((s) => s.index)))}>
-              {all ? 'Clear' : `Select all ${plan.samples.length}`}
+            <button className="btn btn-quiet" onClick={() => setPicked(all ? new Set() : new Set(plan.samples.slice(0, most).map((s) => s.index)))}>
+              {all ? 'Clear' : most < plan.samples.length ? `Select ${most}` : `Select all ${most}`}
             </button>
           </div>
           <ul className="thumbs">

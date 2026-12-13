@@ -220,7 +220,7 @@ about 2 minutes) or pointing <code>PROMPT_B</code> in <code>app/graph.py</code> 
   patients only, and every change must be at least as safe as the live one on every suite.</li>
 <li><strong>Release flow:</strong> branch → paid eval run with a cost cap → pull request → <strong>GitHub Actions</strong> runs the 7 free self-check
   modules (mock model, <a href="https://github.com/anmolshetty02/homestretch/blob/main/.github/workflows/selfchecks.yml">selfchecks.yml</a>) → merge → auto-deploy. Every change since A4
-  has shipped as a pull request.</li>
+  has shipped as a pull request; CI passed on PR #11 and on main after the merge (about 1 min 10 s).</li>
 <li><strong>Dependencies and the model:</strong> packages pinned; label index and RxNav cache rebuilt only on purpose; the provider can
   update <code>deepseek-flash</code> silently, so the golden set (about $0.04) is rerun weekly and after any provider notice.</li>
 </ul>
@@ -278,16 +278,21 @@ about 2 minutes) or pointing <code>PROMPT_B</code> in <code>app/graph.py</code> 
 <li><strong>Logging.</strong> Every turn, error, rating and survey prints one JSON line, which the host keeps in the app's logs:
   session, tester code, patient, the steps taken, model calls, cache hits, latency, cost, triage tier and whether the
   fallback fired. <strong>It logs sizes, never the caregiver's words:</strong> the logs are not a place for health information.
-  The trade-off: a bad live answer cannot be replayed from the log; the thumbs-down record keeps that reply's text, and
-  real use would keep opt-in, redacted samples in an encrypted store.</li>
+  The trade-off: a bad live answer cannot be replayed from the log, which is what the LangSmith traces below are for.</li>
 <li><strong>Tracing.</strong> Every reply carries its trace (route, each tool call and result, each attempt, the check, the
-  fallback). Developers see it under each answer ("How this answer was made"); the eval records keep it in full; the
-  live log keeps the step names, so any output can be traced to the path that produced it.</li>
+  fallback). The eval records keep traces in full, the live log keeps the step names, and LangSmith keeps every live
+  turn (below).</li>
+<li><strong>LangSmith.</strong> When the host has a LangSmith key, every live turn is one trace ("HomeStretch turn") with each
+  pipeline step and each model call as a child run carrying its tokens and cost, grouped by visitor session, with the
+  caregiver's thumbs rating attached as feedback. Evals never set the key, so they stay untraced. First live check:
+  one question, 5 model calls, 10,083 tokens, rating attached. <strong>Privacy trade-off:</strong> unlike the log, traces keep the
+  words. That is acceptable only because every patient is synthetic and the welcome page says not to type real health
+  information; real use would need a self-hosted or health-data-covered trace store.</li>
 <li><strong>Monitoring.</strong> <a href="https://github.com/anmolshetty02/homestretch/blob/main/evals/logstats.py">evals/logstats.py</a> turns a downloaded log into health numbers: turns,
   sessions, errors, retry and fallback rates, 911 turns, p50/p95 latency, cost and thumbs-up share. The DeepSeek
   console shows spend; the host shows uptime and memory. <strong>Live quality over time:</strong> read every thumbs-down reply
-  weekly and rerun the golden set. Not built yet: alerts (p95 above 10 s, fallback above 5%) and a LangSmith dashboard;
-  logstats has so far run only on its own test lines, since real testers have not started.</li>
+  weekly and rerun the golden set. LangSmith adds totals across all visitors (tokens, cost, latency, ratings). Not
+  built yet: alerts (p95 above 10 s, fallback above 5%); logstats has so far run only on its own test lines.</li>
 </ul>
 <h2 class="sec"><span class="num">7</span><span>Continuous improvement loop</span></h2>
 <p><strong>The loop:</strong> logs, ratings and tester sessions → find the recurring failure → turn it into an eval case → fix the

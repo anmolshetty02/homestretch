@@ -80,7 +80,11 @@ With a real key in `.env`, drop `HS_MODEL=mock`. After changing anything in `web
 ```toml
 HS_PUBLIC = "1"
 DEEPSEEK_API_KEY = "..."
+LANGSMITH_API_KEY = "..."   # optional: traces every live turn to LangSmith (project homestretch-demo)
 ```
+
+Dates follow the real calendar (`HS_REAL_DATES`, set in `api/core.py`): "today" is always today in US Eastern time, and every
+plan date moves with it. Pronouns come from each patient file, and "they" when a file has none.
 
 Community Cloud needs admin access to the repository to deploy, so either the repo owner deploys it, or a teammate
 deploys from their own fork (fork with all branches).

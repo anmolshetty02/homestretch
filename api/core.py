@@ -20,6 +20,12 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from evals.run import load_env  # noqa: E402
+load_env()  # local .env; on Streamlit Cloud the secrets are already environment variables
+if os.environ.get("LANGSMITH_API_KEY"):  # same as app/ui.py: traces only the app, never the evals
+    os.environ.setdefault("LANGSMITH_TRACING", "true")
+    os.environ.setdefault("LANGSMITH_PROJECT", "homestretch-demo")
+os.environ.setdefault("HS_REAL_DATES", "1")  # fixture dates follow the real calendar (app/tools.py _to_real_dates)
 from app import tools  # noqa: E402
 from app.tools import ROOT, load_patient  # noqa: E402
 
@@ -157,7 +163,7 @@ def _thumb(path):
 def plan_view(patient, inline_samples=False):
     fx = load_patient(patient)
     plan, prof = fx["care_plan"], fx["patient_profile"]
-    she, him, her = prof.get("pronouns", "she/her/her").split("/")
+    she, him, her = prof.get("pronouns", "they/them/their").split("/")  # the file's pronouns; never guessed from a name
     today = _date(fx["today"])
     meds = []
     for m in plan["medications"]:
@@ -169,7 +175,8 @@ def plan_view(patient, inline_samples=False):
     return {
         "id": patient,
         "name": prof["preferred_name"], "full_name": prof.get("name", prof["preferred_name"]), "age": prof.get("age"),
-        "pronouns": {"she": she, "him": him, "her": her},
+        "pronouns": {"she": she, "him": him, "her": her, "shes": "they're" if she == "they" else f"{she}'s",
+                     "s": "" if she == "they" else "s"},  # "they're dizzy when they stand up"
         "day": (today - _date(prof["discharged"])).days + 1,
         "today": f"{today:%A, %B} {today.day}", "discharged": prof["discharged"],
         "medications": meds,
@@ -302,8 +309,19 @@ def bottles(sid, picks, uploads):
     if len(picks) + len(uploads) > MAX_PHOTOS:
         raise HSError(400, f"Up to {MAX_PHOTOS} photos at a time.")
     items = samples(s["patient"])
-    paths = [items[i]["path"] for i in picks if 0 <= i < len(items)]
     up_dir = tools.SESSIONS / "uploads" / sid
+    paths = []
+    for i in picks:
+        if not 0 <= i < len(items):
+            continue
+        src = ROOT / items[i]["path"]
+        if src.is_relative_to(ROOT / "fixtures" / "labels"):
+            paths.append(items[i]["path"])
+        else:  # tester-packet photos: the label reader only opens fixtures/labels/ and uploads (same as app/ui.py)
+            up_dir.mkdir(parents=True, exist_ok=True)
+            dest = up_dir / f"sample-{i + 1}{src.suffix}"
+            dest.write_bytes(src.read_bytes())
+            paths.append(str(dest.relative_to(ROOT)))
     for i, data in enumerate(uploads):
         if len(data) > MAX_PHOTO_BYTES or not _image_ok(data):
             raise HSError(400, "Photos must be JPG or PNG images under 8 MB.")

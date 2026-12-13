@@ -116,7 +116,9 @@ encryption at rest (AES-256, per-patient keys), append-only audit log.
 **Health data** ([ethics-governance.md](gh:docs/hardening/ethics-governance.md)). Every patient is synthetic. Plan and
 chat go to DeepSeek each turn (prototype only; real use needs a zero-retention, no-training contract); session files,
 photos and feedback stay out of git, and real use needs encryption, 30-day expiry and delete-after-confirm. We collect
-nothing we do not use: no caregiver name, email or location; the live log stores sizes, never message text.
+nothing we do not use: no caregiver name, email or location; the live log stores sizes, never message text. Since
+the A6 deploy, LangSmith traces of the demo do keep message text (synthetic patients only; real use needs a self-hosted or
+health-data-covered trace store).
 
 **Bias.** 8 questions × 8 caregiver personas (Black- and white-coded names and families, limited English, low income,
 low literacy): every persona got 911 on the emergency, reading grade 3–5 for all. Not covered: patient sex and race,
