@@ -44,7 +44,7 @@ function Bottles() {
   )
 }
 
-export const FILM = '/app/static/film/index.html'  // web/static/film/, served by Streamlit's static serving
+export const FILM = 'app/static/film/index.html'  // relative: Streamlit Cloud runs the app under /~/+/, so a leading / would miss it
 
 /** The 3-minute story film. Plays in the page on wider screens; on a phone it opens full screen (the stage is 1280x720). */
 function Film() {
