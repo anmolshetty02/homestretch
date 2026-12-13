@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, Loader2 } from 'lucide-react'
+import { ArrowRight, Clapperboard, Loader2 } from 'lucide-react'
 import { api, type Parent, type PlanRead, type Started } from './api'
 import { Logo } from './Logo'
 import { PlanReview, UploadPaper } from './PlanUpload'
@@ -41,6 +41,22 @@ function Bottles() {
       {pick === null ? 'Tap a bottle to see what its sticker means.' : <><strong>{bottles[pick].name}:</strong> {bottles[pick].why}</>}
     </p>
     </div>
+  )
+}
+
+export const FILM = '/app/static/film/index.html'  // web/static/film/, served by Streamlit's static serving
+
+/** The 3-minute story film. Plays in the page on wider screens; on a phone it opens full screen (the stage is 1280x720). */
+function Film() {
+  return (
+    <section className="film" aria-labelledby="film-title">
+      <div className="film-head">
+        <h2 id="film-title"><Clapperboard size={22} aria-hidden /> See how it works</h2>
+        <p className="muted">A 3-minute story: the day the old pill stayed in the cabinet, and how HomeStretch caught it.</p>
+      </div>
+      <div className="film-frame"><iframe src={FILM} title="HomeStretch film: the day the old pill stayed in the cabinet" loading="lazy" allow="autoplay; fullscreen" allowFullScreen /></div>
+      <a className="btn btn-secondary film-open" href={FILM} target="_blank" rel="noopener">Watch the film full screen</a>
+    </section>
   )
 }
 
@@ -103,6 +119,8 @@ export function Welcome({ onStart }: { onStart: (s: Started) => void }) {
       </section>
 
       <UploadPaper disabled={busy !== null} onRead={(r) => { setRead(r); window.scrollTo({ top: 0 }) }} />
+
+      <Film />
 
       <section className="start" aria-labelledby="start-title">
         <div className="start-parents">

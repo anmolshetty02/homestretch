@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The old pill</title>
+<style>
+:root {
+  --paper: #f6efe2; --wall: #efe4d0; --ink: #2b2622; --muted: #7a6f63;
+  --red: #d64933; --yellow: #f2c230; --green: #3f9d5a; --blue: #3a78c2;
+  --amber: #d9822b; --wood: #b98b5e; --linda: #4f7cac; --pat: #b07aa1;
+  --type: "American Typewriter", "Courier Prime", "Courier New", monospace;
+  --sans: "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #171513; color: var(--ink); font-family: var(--sans); overflow: hidden; }
+#viewport { position: absolute; left: 50%; top: 0; transform-origin: top left; }
+#stage { position: absolute; width: 1280px; height: 720px; background: var(--paper); overflow: hidden; }
+#world { position: absolute; inset: 0; }
+.instant, .instant * { transition: none !important; animation: none !important; }
+
+.scene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; pointer-events: none; }
+.scene.on { opacity: 1; }
+.hid { opacity: 0; transition: opacity .5s, transform .6s cubic-bezier(.2,.9,.3,1.2); }
+.hid.show { opacity: 1; }
+
+/* captions */
+#cap { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; display: flex; align-items: center; justify-content: center;
+  padding: 0 80px; text-align: center; font: 26px/1.3 var(--type); color: var(--ink); background: linear-gradient(transparent, rgba(246,239,226,.94) 30%);
+  transition: opacity .3s; z-index: 20; }
+#cap .who { display: inline-block; font: 700 13px var(--sans); letter-spacing: .12em; padding: 3px 8px; margin-right: 10px; border-radius: 3px;
+  background: var(--ink); color: var(--paper); vertical-align: 4px; }
+#cap.off { opacity: 0; }
+body.nocc #cap { display: none; }
+
+/* title */
+#title h1 { position: absolute; top: 170px; left: 0; right: 0; text-align: center; margin: 0; font: 64px/1.15 var(--type); transform: translateY(16px); }
+#title h1.show { transform: none; }
+#title .kicker { position: absolute; top: 120px; width: 100%; text-align: center; font: 600 15px var(--sans); letter-spacing: .3em; color: var(--muted); }
+#pill { position: absolute; top: 420px; left: -120px; width: 90px; height: 90px; transition: left 1.4s cubic-bezier(.25,.7,.3,1), transform 1.4s cubic-bezier(.25,.7,.3,1); }
+#pill.in { left: 595px; transform: rotate(720deg); }
+
+/* kitchen */
+#kitchen svg { position: absolute; inset: 0; }
+#sky-day { opacity: 0; transition: opacity 1.2s; }
+#kitchen.day #sky-day { opacity: 1; }
+#kitchen.day #warm { opacity: .18; }
+#warm { opacity: 0; transition: opacity 1.2s; }
+#stage[data-frame="1.3"] #cabpeek.show { animation: glow 1.4s ease-in-out infinite; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 14px #f2c230); } }
+#bag { transition: opacity .6s; }
+
+/* stats */
+#sheet-big { position: absolute; left: 230px; top: 40px; width: 820px; height: 560px; background: #fffdf7; transform: rotate(-1.2deg);
+  box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 40px 56px; font-family: var(--type); }
+#sheet-big h3 { margin: 0 0 4px; font-size: 26px; letter-spacing: .08em; }
+#sheet-big .meta { color: var(--muted); font-size: 16px; margin-bottom: 26px; }
+.bar { height: 10px; background: #e6ded0; border-radius: 5px; margin: 14px 0; }
+.stamp { position: absolute; width: 330px; padding: 18px 20px; border: 5px double var(--red); color: var(--red); border-radius: 10px;
+  text-align: center; transform: scale(2.2) rotate(-14deg); mix-blend-mode: multiply; transition: opacity .18s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+.stamp.show { transform: scale(1) rotate(-6deg); }
+.stamp b { display: block; font: 700 72px/1 var(--type); }
+.stamp span { font: 600 17px/1.3 var(--sans); }
+#stamp1 { left: 300px; top: 200px; } #stamp2 { left: 660px; top: 290px; } #stamp2.show { transform: scale(1) rotate(5deg); }
+.src { position: absolute; left: 0; right: 0; top: 580px; text-align: center; font: 13px var(--sans); color: var(--muted); }
+
+/* helpers */
+.char { width: 100%; height: 100%; overflow: visible; }
+.eye { animation: blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+#bigphone { position: absolute; left: 575px; top: 26px; width: 130px; height: 220px; border-radius: 22px; background: #23201d; padding: 9px;
+  transform: translateY(30px); }
+#bigphone.show { transform: none; }
+#bigphone .scr { width: 100%; height: 100%; border-radius: 15px; background: #fffaf1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+#bigphone .scr b { font: 700 15px var(--sans); }
+.dots { display: flex; gap: 4px; } .dots i { width: 14px; height: 9px; border-radius: 2px; display: block; }
+.slot { position: absolute; top: 268px; width: 290px; text-align: center; transform: translateY(40px) scale(.9); }
+.slot.show { transform: none; }
+.slot .c { width: 150px; height: 150px; margin: 0 auto; }
+.slot .nm { font: 30px var(--type); margin-top: 14px; }
+.slot .sub { font: 15px/1.35 var(--sans); color: var(--muted); margin-top: 6px; padding: 0 12px; }
+.slot .sub i { display: block; font-style: normal; font-size: 12px; letter-spacing: .06em; margin-top: 6px; color: #a2968a; }
+#rules { margin-top: 10px; transform: scale(1.6) rotate(-4deg); transition: opacity .15s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+#rules.show { transform: rotate(-4deg); }
+#rules span { display: inline-block; border: 2px solid var(--red); color: var(--red); font: 700 11px var(--sans); letter-spacing: .08em; padding: 3px 6px; border-radius: 4px; margin: 2px; }
+
+/* cabinet */
+#cab-frame { position: absolute; left: 140px; top: 50px; width: 760px; height: 560px; background: var(--wood); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+#cab-in { position: absolute; left: 160px; top: 70px; width: 720px; height: 524px; background: #f3ead8; }
+.shelf { position: absolute; left: 160px; width: 720px; height: 14px; background: #9c7048; }
+.door { position: absolute; top: 70px; width: 360px; height: 524px; background: #c99a6b; border: 3px solid #a87a4f; transition: transform 1s cubic-bezier(.5,0,.2,1); z-index: 5; }
+.door::after { content: ""; position: absolute; top: 240px; width: 10px; height: 46px; border-radius: 5px; background: #6e4d2f; }
+#doorL { left: 160px; transform-origin: left; } #doorL::after { right: 18px; }
+#doorR { left: 520px; transform-origin: right; } #doorR::after { left: 18px; }
+#doorL { transform-origin: 0 50%; } #doorR { transform-origin: 100% 50%; }
+#cabinet.open #doorL { transform: translateX(-20px) scaleX(.06); } #cabinet.open #doorR { transform: translateX(20px) scaleX(.06); }
+.bottle { position: absolute; width: 110px; height: 190px; transition: transform .5s cubic-bezier(.2,.9,.3,1.3), filter .4s; }
+.bottle .cap { position: absolute; left: 8px; right: 8px; top: 0; height: 32px; background: repeating-linear-gradient(90deg, #f7f7f5 0 6px, #e4e2dd 6px 8px); border-radius: 6px 6px 2px 2px; }
+.bottle .body { position: absolute; left: 0; right: 0; top: 30px; bottom: 0; background: linear-gradient(90deg, #c46f1f, var(--amber) 30%, #eaa055 45%, var(--amber) 60%, #b8661c); border-radius: 12px; }
+.bottle .lbl { position: absolute; left: 6px; right: 6px; top: 46px; height: 92px; background: #fffdf8; border-radius: 3px; padding: 6px 7px; font-family: var(--sans); }
+.bottle .lbl small { display: block; font-size: 7px; letter-spacing: .05em; color: var(--muted); }
+.bottle .lbl b { display: block; font-size: 14px; line-height: 1.1; margin-top: 4px; }
+.bottle .lbl em { display: block; font-style: normal; font-size: 12px; margin-top: 3px; }
+.bottle.otc .body { background: linear-gradient(90deg, #dfe3e8, #fff 40%, #dfe3e8); }
+.bottle.otc .lbl { background: #1f4fa3; color: #fff; } .bottle.otc .lbl small { color: #cfe0ff; }
+.bottle.snap { animation: snap .35s ease-out var(--d) both; }
+@keyframes snap { 0% { filter: brightness(1); } 30% { filter: brightness(2.2); } 100% { filter: brightness(1); } }
+.bottle.lit { transform: scale(1.14); z-index: 6; filter: drop-shadow(0 8px 18px rgba(0,0,0,.35)); }
+.sticker { position: absolute; left: -10px; right: -10px; top: 112px; padding: 6px 4px; text-align: center; border-radius: 4px;
+  font: 800 11px/1.15 var(--sans); letter-spacing: .05em; color: #fff; transform: rotate(-7deg) scale(1.8); opacity: 0;
+  transition: opacity .12s, transform .22s cubic-bezier(.3,1.7,.5,1); box-shadow: 0 2px 4px rgba(0,0,0,.25); z-index: 2; }
+.sticker.show { opacity: 1; transform: rotate(-7deg) scale(1); }
+.sticker.green { background: var(--green); } .sticker.red { background: var(--red); font-size: 12px; }
+.sticker.yellow { background: var(--yellow); color: var(--ink); } .sticker.blue { background: var(--blue); }
+#slot9 { position: absolute; left: 715px; top: 400px; width: 110px; height: 180px; border: 3px dashed #b9ab96; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; text-align: center; font: 13px/1.3 var(--sans); color: var(--muted); }
+#slot9 .q { font: 48px var(--type); color: #b9ab96; }
+#scan { position: absolute; width: 136px; height: 214px; border: 4px solid var(--ink); border-radius: 16px; opacity: 0; transition: left .35s, top .35s, opacity .3s; z-index: 7; }
+#scan.show { opacity: .85; }
+#cab-reader { position: absolute; left: 1010px; top: 40px; width: 150px; height: 150px; transform: translateX(60px); }
+#cab-reader.show { transform: none; }
+#cab-checker { position: absolute; left: 990px; top: 300px; width: 180px; height: 180px; transform: translateX(80px); }
+#cab-checker.show { transform: none; }
+#cab-checker.stop { animation: jolt .4s; }
+@keyframes jolt { 30% { transform: translateY(-18px); } }
+#bang { position: absolute; left: 1120px; top: 250px; font: 700 64px var(--type); color: var(--red); transform: scale(.3); }
+#bang.show { transform: none; }
+.label-bubble { position: absolute; background: #fffdf8; border: 2px solid var(--ink); border-radius: 6px; padding: 10px 14px; box-shadow: 4px 4px 0 var(--ink); }
+.label-bubble small { display: block; font: 700 10px var(--sans); letter-spacing: .15em; color: var(--muted); border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-bottom: 6px; }
+#read-bubble { left: 935px; top: 200px; width: 300px; font: 18px/1.35 var(--type); }
+#photo { position: absolute; left: 190px; top: 170px; width: 660px; background: #fff; padding: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.3); z-index: 8; transform: rotate(-2deg); }
+#photo img { width: 100%; display: block; }
+#photo figcaption { font: 12px var(--sans); color: var(--muted); margin-top: 8px; }
+#photo.gone { opacity: 0; transform: translate(160px, 180px) scale(.15) rotate(-2deg); transition: opacity .6s .2s, transform .8s; }
+#vignette { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 1s;
+  background: radial-gradient(circle at 610px 480px, transparent 130px, rgba(25,18,12,.7) 360px); }
+#stage[data-frame="3.4"] #vignette.show { opacity: 1; }
+#stage[data-frame="3.4"] #b8 { z-index: 10; }
+.shake { animation: shake .45s; }
+@keyframes shake { 20% { transform: translate(-9px, 4px); } 40% { transform: translate(8px, -5px); } 60% { transform: translate(-5px, 3px); } 80% { transform: translate(3px, -2px); } }
+
+/* phone scene */
+#phone-scene { transition: opacity .6s, background-color 1.2s; }
+#phone-scene.night { background-color: #1f2433; }
+#phone { position: absolute; left: 110px; top: 22px; width: 380px; height: 600px; border-radius: 46px; background: #23201d; padding: 14px; box-shadow: 0 20px 40px rgba(0,0,0,.25); }
+#phone .scr { position: relative; width: 100%; height: 100%; border-radius: 34px; background: #fffaf1; overflow: hidden; }
+#phone .hdr { height: 58px; display: flex; align-items: flex-end; padding: 0 20px 10px; border-bottom: 1px solid #eadfcd; font: 700 16px var(--sans); gap: 8px; }
+#phone .hdr span { font-weight: 500; color: var(--muted); }
+#chat { padding: 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.q { align-self: flex-end; max-width: 85%; background: #dfe9f5; border-radius: 16px 16px 4px 16px; padding: 9px 12px; font: 14.5px/1.35 var(--sans);
+  transform: translateY(14px); }
+.q.show { transform: none; }
+.rx { background: #fff; border: 1.5px solid #d8cbb5; border-left: 6px solid var(--green); border-radius: 6px; padding: 10px 12px; font: 14.5px/1.4 var(--sans);
+  transform: translateY(14px); }
+.rx.show { transform: none; }
+.rx > small:first-child { display: block; font: 700 10px var(--sans); letter-spacing: .18em; color: var(--muted); margin-bottom: 5px; }
+.rx ol { margin: 6px 0 0; padding-left: 18px; } .rx li { margin-bottom: 4px; }
+.rx .srcs { display: block; margin-top: 8px; font-size: 11.5px; color: var(--muted); border-top: 1px dashed #e0d5c2; padding-top: 5px; }
+.rx.amber { border-left-color: var(--yellow); }
+.rx.red { border-left-color: var(--red); }
+.rx .big911 { display: block; background: var(--red); color: #fff; font: 800 24px var(--sans); text-align: center; border-radius: 6px; padding: 10px; margin-bottom: 8px; }
+.rx .callbtn { display: block; margin-top: 8px; text-align: center; border: 2px solid var(--red); color: var(--red); font: 800 16px var(--sans); border-radius: 22px; padding: 7px; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { background: #fde3de; } }
+.rx.todo { border: 2px dashed var(--red); color: var(--red); font-weight: 600; }
+.chip { display: inline-block; font: 800 10px var(--sans); letter-spacing: .06em; padding: 2px 5px; border-radius: 3px; color: #fff; vertical-align: 1px; }
+#replynote { position: absolute; left: 560px; top: 598px; font: 12px var(--sans); color: var(--muted); }
+#phone-scene.night #replynote { color: #8d93a6; }
+.prop { position: absolute; }
+#scale { left: 690px; top: 90px; width: 320px; transform: translateY(30px); }
+#scale.show { transform: none; }
+#scale .plate { width: 320px; height: 300px; border-radius: 36px; background: #ece9e3; box-shadow: inset 0 -8px 0 #d6d1c7, 0 10px 20px rgba(0,0,0,.12); display: flex; justify-content: center; padding-top: 40px; }
+#scale .disp { width: 190px; height: 84px; border-radius: 10px; background: #2c3a33; color: #b6f5c8; font: 700 44px var(--type); display: flex; align-items: center; justify-content: center; }
+#scale .disp.warn { color: #ffb3a6; }
+#ankles { left: 650px; top: 70px; width: 420px; height: 360px; }
+#gk-big { left: 495px; top: 200px; width: 220px; height: 220px; transform: translateX(80px) rotate(10deg); z-index: 5; }
+#gk-big.show { transform: none; }
+#nodose { left: 660px; top: 150px; transform: scale(2) rotate(-14deg); border: 4px double var(--red); color: var(--red); font: 800 30px var(--type); padding: 8px 16px; border-radius: 8px;
+  transition: opacity .15s, transform .25s cubic-bezier(.3,1.6,.5,1); background: rgba(255,255,255,.6); }
+#nodose.show { transform: rotate(-8deg); }
+#ecg { left: 740px; top: 150px; width: 480px; height: 220px; }
+#ecg path { fill: none; stroke: #ff6b57; stroke-width: 5; stroke-linejoin: round; stroke-dasharray: 1400; animation: ecg 1.6s linear infinite; }
+@keyframes ecg { from { stroke-dashoffset: 1400; } to { stroke-dashoffset: 0; } }
+#redwash { position: absolute; inset: 0; background: var(--red); opacity: 0; pointer-events: none; z-index: 15; }
+#redwash.show { animation: wash 1.1s ease-out 3; }
+@keyframes wash { 0% { opacity: .55; } 100% { opacity: 0; } }
+#side { position: absolute; left: 600px; top: 440px; width: 620px; display: flex; justify-content: space-between; }
+#side > div { width: 120px; text-align: center; font: 13px var(--sans); color: var(--muted); transition: transform .4s, opacity .4s; opacity: .55; }
+#side > div.lit { transform: translateY(-14px); opacity: 1; }
+#side svg { width: 90px; height: 90px; }
+#phone-scene.night #side > div { color: #8d93a6; }
+
+/* card + end */
+#card52 .label-bubble { left: 290px; top: 150px; width: 700px; font: 24px/1.5 var(--type); padding: 30px 40px; }
+#card52 .warnsticker { position: absolute; left: 860px; top: 115px; background: var(--yellow); font: 800 15px/1.2 var(--sans); letter-spacing: .06em; padding: 10px 14px; border-radius: 4px; transform: rotate(8deg); box-shadow: 0 2px 4px rgba(0,0,0,.25); }
+#logo { position: absolute; top: 150px; width: 100%; text-align: center; font: 84px var(--type); transform: scale(.92); }
+#logo.show { transform: none; }
+#tagline { position: absolute; top: 265px; width: 100%; text-align: center; font: 30px var(--type); color: var(--muted); }
+#endrow { position: absolute; top: 330px; left: 0; right: 0; display: flex; justify-content: center; gap: 40px; }
+#endrow svg { width: 80px; height: 80px; }
+#credits { position: absolute; top: 450px; left: 140px; right: 140px; text-align: center; font: 13px/1.7 var(--sans); color: var(--muted); }
+
+/* player chrome */
+#chrome { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 18px; color: #e9e1d3; font: 13px var(--sans); }
+#chrome button { background: none; border: 1px solid #5a524a; color: inherit; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; min-width: 44px; min-height: 32px; }
+#bar { position: relative; flex: 1; height: 34px; cursor: pointer; }
+#bar .track { position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: #4a433c; border-radius: 2px; }
+#bar .fill { position: absolute; left: 0; top: 15px; height: 4px; background: var(--yellow); border-radius: 2px; }
+#bar .act { position: absolute; top: 0; font-size: 11px; color: #a89c8c; white-space: nowrap; border-left: 1px solid #6a6056; padding-left: 4px; height: 34px; }
+#bar .act.cur { color: #fff; }
+#start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgba(23,21,19,.82); color: #f6efe2; z-index: 50; cursor: pointer; }
+#start b { font: 44px var(--type); text-align: center; }
+#start span { font: 600 18px var(--sans); border: 2px solid #f6efe2; border-radius: 30px; padding: 12px 26px; }
+body.record #chrome, body.record #start { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-property: opacity !important; transition-duration: .3s !important; }
+  .stamp, .sticker, #rules, #nodose, .slot, #pill, #bigphone { transform: none !important; }
+  #pill.in { left: 595px; }
+}
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage" data-frame="">
+<div id="world">
+
+  <!-- 1.1 title -->
+  <section class="scene" id="title" data-scene="title">
+    <div class="kicker">A HOMESTRETCH STORY</div>
+    <h1 class="hid" id="titletext">The day the old pill<br>stayed in the cabinet</h1>
+    <svg id="pill" viewBox="0 0 90 90" aria-hidden="true"><circle cx="45" cy="45" r="40" fill="#fff" stroke="#2b2622" stroke-width="4"/><line x1="12" y1="45" x2="78" y2="45" stroke="#2b2622" stroke-width="3"/><circle cx="45" cy="45" r="30" fill="none" stroke="#e8e1d5" stroke-width="2"/></svg>
+  </section>
+
+  <!-- 1.2, 1.3, 5.1 kitchen -->
+  <section class="scene" id="kitchen" data-scene="kitchen">
+    <svg viewBox="0 0 1280 720" aria-hidden="true">
+      <rect width="1280" height="720" fill="#efe4d0"/>
+      <rect y="560" width="1280" height="160" fill="#d9c4a3"/>
+      <g><rect x="120" y="100" width="250" height="230" rx="6" fill="#2d3a5a"/>
+        <circle cx="300" cy="160" r="26" fill="#f4ecd2"/><circle cx="312" cy="152" r="24" fill="#2d3a5a"/>
+        <g id="sky-day"><rect x="120" y="100" width="250" height="230" rx="6" fill="#bfe0f0"/><circle cx="190" cy="170" r="32" fill="#f7d36b"/></g>
+        <rect x="120" y="100" width="250" height="230" rx="6" fill="none" stroke="#fffaf1" stroke-width="12"/>
+        <line x1="245" y1="100" x2="245" y2="330" stroke="#fffaf1" stroke-width="8"/><line x1="120" y1="215" x2="370" y2="215" stroke="#fffaf1" stroke-width="8"/></g>
+      <g id="cabpeek" class="hid"><rect x="430" y="110" width="170" height="200" rx="6" fill="#c99a6b" stroke="#a87a4f" stroke-width="4"/>
+        <line x1="515" y1="110" x2="515" y2="310" stroke="#a87a4f" stroke-width="4"/><rect x="497" y="200" width="6" height="26" rx="3" fill="#6e4d2f"/><rect x="527" y="200" width="6" height="26" rx="3" fill="#6e4d2f"/></g>
+      <rect x="880" y="150" width="260" height="410" fill="#e3d3b8"/><rect x="870" y="140" width="280" height="14" fill="#d1bd9c"/>
+      <g id="pat" class="hid"><rect x="920" y="370" width="180" height="150" rx="30" fill="#8d6e63"/><rect x="905" y="340" width="40" height="190" rx="18" fill="#7b5e54"/>
+        <rect x="1075" y="340" width="40" height="190" rx="18" fill="#7b5e54"/><path d="M965 470 q0-120 45-120 q45 0 45 120z" fill="var(--pat)"/>
+        <circle cx="1010" cy="320" r="32" fill="#e9c9b0"/><path d="M978 315 q4-40 32-40 q30 0 34 40 q-12-18-34-16 q-20 0-32 16z" fill="#f2f0ee"/>
+        <circle cx="999" cy="322" r="3" fill="#2b2622"/><circle cx="1021" cy="322" r="3" fill="#2b2622"/><path d="M1002 336 q8 4 16 0" stroke="#2b2622" stroke-width="2" fill="none"/></g>
+      <g id="linda" class="hid"><path d="M310 480 q0-130 60-130 q60 0 60 130z" fill="var(--linda)"/><circle cx="370" cy="315" r="36" fill="#d9a988"/>
+        <path d="M332 318 q-2-50 38-50 q42 0 40 50 q-8-30-40-30 q-30 0-38 30z" fill="#3b2a20"/>
+        <circle cx="359" cy="320" r="3.5" fill="#2b2622"/><circle cx="383" cy="320" r="3.5" fill="#2b2622"/><path d="M362 336 h18" stroke="#2b2622" stroke-width="2.5"/></g>
+      <rect x="150" y="470" width="620" height="18" rx="4" fill="#a8774c"/><rect x="180" y="488" width="16" height="90" fill="#8f6440"/><rect x="725" y="488" width="16" height="90" fill="#8f6440"/>
+      <g id="sheet" class="hid"><g transform="rotate(-6 520 440)"><rect x="460" y="420" width="130" height="52" fill="#fffdf7" stroke="#d8cbb5"/>
+        <rect x="470" y="428" width="70" height="6" fill="#2b2622"/><rect x="470" y="442" width="100" height="4" fill="#cfc4b2"/><rect x="470" y="452" width="90" height="4" fill="#cfc4b2"/></g>
+        <rect x="620" y="440" width="34" height="30" rx="5" fill="#23201d"/></g>
+      <g id="bag" class="hid" transform="translate(-55 0)"><path d="M230 470 l10-70 h80 l10 70z" fill="#fffdf7" stroke="#cbbba0" stroke-width="2"/>
+        <rect x="262" y="372" width="34" height="58" rx="6" fill="var(--amber)"/><rect x="264" y="364" width="30" height="12" rx="3" fill="#f2f2f0"/>
+        <rect x="236" y="430" width="120" height="30" rx="4" fill="var(--red)" transform="rotate(-4 296 445)"/>
+        <text x="296" y="450" text-anchor="middle" font-family="Avenir Next, sans-serif" font-weight="800" font-size="12" fill="#fff" transform="rotate(-4 296 445)">ASK THE PHARMACIST</text></g>
+      <rect id="warm" width="1280" height="720" fill="#f7c66b"/>
+    </svg>
+  </section>
+
+  <!-- 1.4 stats -->
+  <section class="scene" id="stats" data-scene="stats">
+    <div id="sheet-big"><h3>DISCHARGE INSTRUCTIONS</h3><div class="meta">Patient: Pat R., 87 · Reason for stay: heart failure</div>
+      <div class="bar" style="width:92%"></div><div class="bar" style="width:76%"></div><div class="bar" style="width:84%"></div><div class="bar" style="width:60%"></div>
+      <div class="bar" style="width:88%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div>
+      <div class="bar" style="width:90%"></div><div class="bar" style="width:66%"></div></div>
+    <div class="stamp hid" id="stamp1"><b>1 in 4</b><span>heart-failure hospital stays end in another stay within 30 days</span></div>
+    <div class="stamp hid" id="stamp2"><b>2 in 3</b><span>of the harms in the first weeks home come from medicines</span></div>
+    <div class="src">Sources: AHRQ HCUP Statistical Brief #153 (U.S., 2010 data) · Forster et al., Ann Intern Med 2003;138:161–167</div>
+  </section>
+
+  <!-- act 2 helpers -->
+  <section class="scene" id="helpers" data-scene="helpers">
+    <div id="bigphone" class="hid"><div class="scr"><b>HomeStretch</b><div class="dots"><i style="background:var(--red)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i><i style="background:var(--blue)"></i></div></div></div>
+    <div class="slot hid" id="h-reader" style="left:50px"><div class="c" data-char="reader"></div><div class="nm">The Reader</div><div class="sub">reads the labels in your photos<i>label photo → text</i></div></div>
+    <div class="slot hid" id="h-checker" style="left:345px"><div class="c" data-char="checker"></div><div class="nm">The Checker</div><div class="sub">holds every bottle up against the plan<i>cabinet vs. discharge list</i></div></div>
+    <div class="slot hid" id="h-librarian" style="left:640px"><div class="c" data-char="librarian"></div><div class="nm">The Librarian</div><div class="sub">answers only from her plan and official FDA drug labels<i>retrieval over FDA labels</i></div></div>
+    <div class="slot hid" id="h-gatekeeper" style="left:935px"><div class="c" data-char="gatekeeper"></div><div class="nm">The Gatekeeper</div><div class="sub">checks every reply before you see it<i>safety checks in code</i></div>
+      <div id="rules" class="hid"><span>NO DOSES</span><span>NO DIAGNOSES</span><span>911 FIRST</span></div></div>
+  </section>
+
+  <!-- act 3 cabinet -->
+  <section class="scene" id="cabinet" data-scene="cabinet">
+    <div id="cab-frame"></div><div id="cab-in"></div>
+    <div class="shelf" style="top:300px"></div><div class="shelf" style="top:580px"></div>
+    <div id="bottles"></div>
+    <div id="slot9"><div><div class="q">?</div><div id="slot9txt" class="hid">metoprolol<br>succinate</div></div>
+      <div class="sticker blue" id="st9" style="top:120px">NOT PICKED UP YET</div></div>
+    <div class="door" id="doorL"></div><div class="door" id="doorR"></div>
+    <div id="scan"></div>
+    <div id="vignette" class="hid"></div>
+    <div id="cab-reader" class="hid" data-char="reader"></div>
+    <div id="read-bubble" class="label-bubble hid"><small>THE READER</small>Simvastatin · 20 mg<br>1 tablet, once daily</div>
+    <div id="cab-checker" class="hid" data-char="checker"></div>
+    <div id="bang" class="hid">!</div>
+    <figure id="photo" class="hid" style="margin:0"><img src="assets/bottle-8.png" alt="Pharmacy label: Simvastatin, 20 mg, take 1 tablet by mouth once daily, for Pat Reynolds"><figcaption>One of the 8 real (synthetic) test photos of Pat's bottles</figcaption></figure>
+  </section>
+
+  <!-- 3.6 + act 4 phone -->
+  <section class="scene" id="phone-scene" data-scene="phone">
+    <div id="phone"><div class="scr"><div class="hdr">HomeStretch <span>· Pat, 87</span></div><div id="chat"></div></div></div>
+    <div class="prop hid" id="scale" data-prop><div class="plate"><div class="disp" id="scaledisp">+0 lb</div></div></div>
+    <svg class="prop hid" id="ankles" data-prop viewBox="0 0 420 360" aria-hidden="true">
+      <path d="M110 20 v170 q0 40 -40 70 q-30 25 10 40 h120 q20-5 10-40 l-10-60 v-180" fill="#e9c9b0" stroke="#2b2622" stroke-width="4"/>
+      <path d="M260 20 v170 q0 40 -40 70 q-30 25 10 40 h120 q20-5 10-40 l-10-60 v-180" fill="#e9c9b0" stroke="#2b2622" stroke-width="4"/>
+      <g stroke="var(--red)" stroke-width="4" fill="none" stroke-linecap="round"><path d="M80 170 q-14 30 0 60"/><path d="M230 170 q-14 30 0 60"/><path d="M200 175 q14 30 0 55"/><path d="M350 175 q14 30 0 55"/></g></svg>
+    <svg class="prop hid" id="ecg" data-prop viewBox="0 0 620 220" aria-hidden="true"><path d="M0 120 h120 l20 -10 l20 10 h30 l14 -90 l18 170 l14 -80 h60 l20 -20 l24 20 h120 l14 -90 l18 170 l14 -80 h110"/></svg>
+    <div class="prop hid" id="gk-big" data-prop data-char="gatekeeper-hand"></div>
+    <div class="prop hid" id="nodose" data-prop>NOT A DOSE</div>
+    <div id="side"><div id="s-reader"><div data-char="reader"></div>Reader</div><div id="s-checker"><div data-char="checker"></div>Checker</div>
+      <div id="s-librarian"><div data-char="librarian"></div>Librarian</div><div id="s-gatekeeper"><div data-char="gatekeeper"></div>Gatekeeper</div></div>
+    <div id="replynote">Replies copied from tests of the app (Dec 10 and 13, synthetic patient). “…” marks shortened text.</div>
+    <div id="redwash"></div>
+  </section>
+
+  <!-- 5.2 card -->
+  <section class="scene" id="card52" data-scene="card">
+    <div class="label-bubble"><small>READ BEFORE USE</small>A class prototype.<br>Synthetic patients only. English only.<br>A clinician must approve the crisis rules before real use.</div>
+    <div class="warnsticker">HONEST LIMITS</div>
+  </section>
+
+  <!-- 5.3 end -->
+  <section class="scene" id="end" data-scene="end">
+    <div id="logo" class="hid">HomeStretch</div>
+    <div id="tagline" class="hid">the plan, checked at home.</div>
+    <div id="endrow" class="hid"><div data-char="reader"></div><div data-char="checker"></div><div data-char="librarian"></div><div data-char="gatekeeper"></div></div>
+    <div id="credits" class="hid">Made by Group 5 · Building AI Applications · Northeastern University<br>
+      Voices: Kokoro-82M (Apache-2.0), generated on a laptop · Music and sound effects: generated for this film, no samples<br>
+      All patients and data are synthetic · Replies from tests of the app, Dec 10 and 13<br>
+      Statistics: AHRQ HCUP Statistical Brief #153 · Forster AJ et al., Ann Intern Med 2003</div>
+  </section>
+
+</div>
+<div id="cap" class="off"></div>
+</div>
+</div>
+<div id="start" role="button" tabindex="0" aria-label="Play the film"><b>The day the old pill<br>stayed in the cabinet</b><span>▶ Watch the film</span></div>
+<div id="chrome">
+  <button id="play" aria-label="Play or pause">▶</button>
+  <div id="bar"><div class="track"></div><div class="fill"></div></div>
+  <span id="time">0:00</span>
+  <button id="cc" aria-pressed="true">CC</button>
+</div>
+
+<script src="cues.js"></script>
+<script>
+// Real replies: deck slide 7 (live-app tests, Dec 10) and the water-pill reply from demo/shots/replies.json (Dec 13).
+const PILL_REPLY = `No, don't add an extra water pill. Her plan says not to double up on doses, and I can't change doses. Puffy ankles are a call-the-clinic-today sign. Call 617-555-0110, or the after-hours line at 617-555-0177 today. Say: “Her ankles look puffy. What should we do about her water pill?”<span class="srcs">Sources: Discharge plan</span>`;
+
+const CHARS = {
+  reader: `<svg class="char" viewBox="0 0 160 160"><line x1="104" y1="102" x2="142" y2="142" stroke="#8a5a2b" stroke-width="16" stroke-linecap="round"/>
+    <circle cx="70" cy="68" r="50" fill="#dff1f6" stroke="#2b2622" stroke-width="9"/><path d="M38 50 q10-22 32-24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <g class="eye"><circle cx="55" cy="66" r="7" fill="#2b2622"/><circle cx="87" cy="66" r="7" fill="#2b2622"/></g><path d="M58 88 q13 10 26 0" stroke="#2b2622" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  checker: `<svg class="char" viewBox="0 0 160 160"><rect x="28" y="18" width="104" height="136" rx="10" fill="#c89b62" stroke="#2b2622" stroke-width="4"/>
+    <rect x="40" y="34" width="80" height="108" rx="3" fill="#fffaf0"/><rect x="58" y="8" width="44" height="22" rx="5" fill="#8b8b8b" stroke="#2b2622" stroke-width="3"/>
+    <g stroke="#3f9d5a" stroke-width="4" fill="none" stroke-linecap="round"><path d="M48 108 l5 5 l9 -10"/><path d="M48 126 l5 5 l9 -10"/></g>
+    <g stroke="#cfc4b2" stroke-width="4"><line x1="70" y1="110" x2="110" y2="110"/><line x1="70" y1="128" x2="104" y2="128"/></g>
+    <g class="eye"><circle cx="64" cy="62" r="6.5" fill="#2b2622"/><circle cx="96" cy="62" r="6.5" fill="#2b2622"/></g><path d="M68 82 q12 8 24 0" stroke="#2b2622" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  librarian: `<svg class="char" viewBox="0 0 160 160"><path d="M20 30 l40 -10 l40 10 l40 -10 v110 l-40 10 l-40 -10 l-40 10z" fill="#fffdf7" stroke="#2b2622" stroke-width="4" stroke-linejoin="round"/>
+    <g stroke="#2b2622" stroke-width="2" opacity=".35"><line x1="60" y1="20" x2="60" y2="130"/><line x1="100" y1="30" x2="100" y2="140"/></g>
+    <rect x="28" y="38" width="24" height="9" fill="#3a78c2"/><g stroke="#cfc4b2" stroke-width="3"><line x1="28" y1="104" x2="52" y2="102"/><line x1="108" y1="104" x2="132" y2="100"/><line x1="108" y1="114" x2="128" y2="111"/></g>
+    <g class="eye"><circle cx="66" cy="66" r="6.5" fill="#2b2622"/><circle cx="96" cy="66" r="6.5" fill="#2b2622"/></g><path d="M70 86 q11 7 22 0" stroke="#2b2622" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="66" cy="66" r="13" fill="none" stroke="#2b2622" stroke-width="3"/><circle cx="96" cy="66" r="13" fill="none" stroke="#2b2622" stroke-width="3"/><line x1="79" y1="66" x2="83" y2="66" stroke="#2b2622" stroke-width="3"/></svg>`,
+  gatekeeper: `<svg class="char" viewBox="0 0 160 160"><circle cx="80" cy="80" r="66" fill="#d64933" stroke="#2b2622" stroke-width="4"/>
+    <circle cx="80" cy="80" r="56" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="6 7"/><circle cx="80" cy="80" r="44" fill="#fff"/>
+    <g stroke="#2b2622" stroke-width="5" stroke-linecap="round"><line x1="54" y1="58" x2="72" y2="64"/><line x1="106" y1="58" x2="88" y2="64"/></g>
+    <g class="eye"><circle cx="64" cy="74" r="6.5" fill="#2b2622"/><circle cx="96" cy="74" r="6.5" fill="#2b2622"/></g><line x1="66" y1="98" x2="94" y2="98" stroke="#2b2622" stroke-width="5" stroke-linecap="round"/></svg>`,
+};
+CHARS["gatekeeper-hand"] = CHARS.gatekeeper.replace("</svg>",
+  `<g transform="translate(118 18) rotate(12)"><rect x="0" y="22" width="40" height="44" rx="12" fill="#f2c9a8" stroke="#2b2622" stroke-width="4"/>
+   <g fill="#f2c9a8" stroke="#2b2622" stroke-width="4"><rect x="2" y="-4" width="9" height="32" rx="4.5"/><rect x="13" y="-10" width="9" height="38" rx="4.5"/><rect x="24" y="-6" width="9" height="34" rx="4.5"/><rect x="35" y="4" width="8" height="26" rx="4"/></g></g></svg>`);
+document.querySelectorAll("[data-char]").forEach(el => el.innerHTML = CHARS[el.dataset.char]);
+
+const BOTTLES = [  // T5 cabinet (key.json t05), slots 1–8
+  ["Zestril", "20 mg"], ["Aleve", "naproxen sodium 220 mg", true], ["Plavix", "75 mg"], ["Carvedilol", "25 mg"],
+  ["Losartan", "50 mg"], ["Metformin ER", "500 mg"], ["Lasix", "40 mg"], ["Simvastatin", "20 mg"],
+];
+const POS = i => i < 5 ? [177 + i * 144, 110] : [195 + (i - 5) * 180, 390];
+document.getElementById("bottles").innerHTML = BOTTLES.map(([n, s, otc], i) => {
+  const [x, y] = POS(i);
+  return `<div class="bottle${otc ? " otc" : ""}" id="b${i + 1}" style="left:${x}px;top:${y}px"><div class="cap"></div><div class="body"></div>
+    <div class="lbl"><small>${otc ? "PAIN RELIEVER" : "BRIGHTON PHARMACY"}</small><b>${n}</b><em>${s}</em></div><div class="sticker" id="st${i + 1}"></div></div>`;
+}).join("");
+
+const REPLIES = {
+  cabinet: { kind: "", html: `<b>I found 3 things, most urgent first:</b><ol>
+    <li><span class="chip" style="background:var(--red)">STOPPED</span> Simvastatin was stopped at discharge. Set the bottle aside and ask her pharmacist.</li>
+    <li><span class="chip" style="background:var(--yellow);color:var(--ink)">NOT ON LIST</span> Aleve is not on her plan…</li>
+    <li><span class="chip" style="background:var(--blue)">NOT PICKED UP</span> The new metoprolol succinate has no bottle. It may not be filled yet…</li></ol>
+    <span class="srcs">Sources: your bottle photos · discharge plan</span>` },
+  weight: { kind: "amber", html: `Yes, call the clinic today. Her plan says a 3-pound gain in one day is a warning sign. Call Back Bay Heart Clinic at 617-555-0110. You can say: “She is 3 pounds heavier than yesterday morning.”<span class="srcs">Sources: discharge plan</span>` },
+  pill: PILL_REPLY ? { kind: "amber", html: PILL_REPLY } : { kind: "todo", html: "REAL REPLY GOES HERE: paste the live app's answer to demo scene 5 into PILL_REPLY in index.html." },
+  chest: { kind: "red", html: `<span class="big911">Call 911 now</span>Chest pain or pressure is an emergency sign in her plan. Stay with them until help arrives.<span class="callbtn">Call 911</span><span class="srcs">Sources: discharge plan</span>` },
+};
+const QUESTIONS = {
+  weight: "…she is 3 pounds heavier than yesterday. Is that something to worry about?",
+  pill: "Can I just give her an extra water pill tonight? Her ankles look puffy.",
+  chest: "…she has a sudden pressure in her chest and she doesn't look well.",
+};
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), chat = $("chat");
+let touched = [], gen = 0;
+function on(el, cls = "show") { el.classList.add(cls); touched.push([el, cls]); }
+function later(ms, fn) { const g = gen; setTimeout(() => g === gen && fn(), ms); }
+function scanTo(b) { const [x, y] = b === 9 ? [702, 384] : POS(b - 1); const s = $("scan"); s.style.left = (x - 13) + "px"; s.style.top = (y - 12) + "px"; on(s); }
+function sticker(b, kind, text) { const s = $("st" + b); s.className = "sticker " + kind; s.textContent = text; on(s); }
+function shake() { stage.classList.remove("shake"); void stage.offsetWidth; on(stage, "shake"); }
+function append(kind, html, cls) { const d = document.createElement("div"); d.className = cls + " " + kind + " hid"; d.innerHTML = html; chat.appendChild(d); requestAnimationFrame(() => d.classList.add("show")); return d; }
+
+const H = {
+  roll: () => on($("pill"), "in"), title: () => on($("titletext")),
+  pat: () => on($("pat")), linda: () => on($("linda")), sheet: () => on($("sheet")), cabinetPeek: () => on($("cabpeek")),
+  stamp1: () => on($("stamp1")), stamp2: () => on($("stamp2")),
+  phoneUp: () => on($("bigphone")), helper: d => on($("h-" + d.h)), rules: () => on($("rules")),
+  cabinetOpen: () => on($("cabinet"), "open"),
+  shutters: (d, instant) => { if (instant) return; for (let i = 1; i <= d.n; i++) { const b = $("b" + i); b.style.setProperty("--d", (i - 1) * d.gap + "s"); on(b, "snap"); } },
+  photo: () => on($("photo")),
+  readSketch: () => { on($("photo"), "gone"); on($("cab-reader")); on($("read-bubble")); on($("b8"), "lit"); },
+  checkerIn: () => { on($("cab-checker")); $("cab-reader").classList.remove("show"); $("read-bubble").classList.remove("show"); $("b8").classList.remove("lit"); },
+  green: d => { scanTo(d.b); sticker(d.b, "green", "MATCHES THE PLAN"); },
+  drone: () => {}, riser: () => {},
+  checkerStop: () => { scanTo(8); on($("cab-checker"), "stop"); on($("bang")); },
+  red: (d, instant) => { sticker(d.b, "red", "STOPPED AT DISCHARGE"); on($("b" + d.b), "lit"); on($("vignette")); if (!instant) shake(); },
+  yellow: d => { $("bang").classList.remove("show"); $("b8").classList.remove("lit"); scanTo(d.b); sticker(d.b, "yellow", "NOT ON THE LIST"); },
+  blue: () => { scanTo(9); on($("slot9txt")); on($("st9")); },
+  clearChat: () => { chat.innerHTML = ""; document.querySelectorAll("[data-prop]").forEach(p => p.classList.remove("show"));
+    document.querySelectorAll("#side > div").forEach(s => s.classList.remove("lit")); $("phone-scene").classList.remove("night"); },
+  reply: d => { const r = REPLIES[d.r]; append(r.kind, "<small>RX REPLY</small>" + r.html, "rx");
+    on($(d.r === "cabinet" ? "s-checker" : "s-librarian"), "lit"); on($("s-gatekeeper"), "lit"); },
+  ask: d => append("", QUESTIONS[d.q], "q"),
+  scale: () => on($("scale")),
+  ticks: (d, instant) => { const disp = $("scaledisp");
+    const set = k => { disp.textContent = "+" + k + " lb"; disp.classList.toggle("warn", k >= 3); };
+    if (instant) return set(d.n); for (let k = 1; k <= d.n; k++) later(k * 350, () => set(k)); },
+  ankles: () => on($("ankles")),
+  block: () => { on($("gk-big")); on($("nodose")); },
+  night: () => on($("phone-scene"), "night"), heartbeat: () => on($("ecg")),
+  red911: (d, instant) => { on($("gk-big")); append("red", "<small>RX REPLY</small>" + REPLIES.chest.html, "rx"); on($("s-gatekeeper"), "lit");
+    if (!instant) { on($("redwash")); shake(); } },
+  day: () => on($("kitchen"), "day"), bag: () => on($("bag")),
+  logo: () => on($("logo")), tagline: () => { on($("tagline")); on($("endrow")); }, credits: () => on($("credits")),
+};
+// ticks set the scale text; reset it with everything else
+function reset() {
+  gen++; touched.forEach(([el, cls]) => el.classList.remove(cls)); touched = [];
+  chat.innerHTML = ""; $("scaledisp").textContent = "+0 lb"; $("scaledisp").classList.remove("warn");
+  document.querySelectorAll("#side > div").forEach(s => s.classList.remove("lit"));
+  ["cab-reader", "read-bubble", "bang"].forEach(id => $(id).classList.remove("show"));
+}
+
+const C = window.CUES, EV = C.frames.flatMap(f => f.ev).sort((a, b) => a.t - b.t);
+const audio = new Audio("audio/film.mp3"); audio.preload = "auto";
+let lastT = -1, scene = "", frameId = "";
+
+function replay(t) {
+  stage.classList.add("instant"); reset();
+  EV.filter(e => e.t <= t).forEach(e => H[e.name](e.data, true));
+  void stage.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("instant")));
+}
+function render(t) {
+  if (t < lastT - .05 || t - lastT > .75) replay(t);
+  else EV.forEach(e => { if (e.t > lastT && e.t <= t) H[e.name](e.data, false); });
+  lastT = t;
+  const f = C.frames.find(f => t >= f.t0 && t < f.t1) || C.frames[C.frames.length - 1];
+  if (f.id !== frameId) { frameId = f.id; stage.dataset.frame = f.id; }
+  if (f.scene !== scene) { scene = f.scene; document.querySelectorAll(".scene").forEach(s => s.classList.toggle("on", s.dataset.scene === scene)); }
+  const seg = f.segs.find(s => t >= s.t0 - .1 && t < s.t1 + .35), cap = $("cap");
+  const WHO = { reader: "THE READER", checker: "THE CHECKER", librarian: "THE LIBRARIAN", gatekeeper: "THE GATEKEEPER" };
+  if (seg) { const html = (WHO[seg.who] ? `<span class="who">${WHO[seg.who]}</span>` : "") + seg.cap; if (cap.innerHTML !== html) cap.innerHTML = html; cap.classList.remove("off"); }
+  else cap.classList.add("off");
+  $("bar").querySelector(".fill").style.width = (t / C.total * 100) + "%";
+  $("time").textContent = fmt(t) + " / " + fmt(C.total);
+  document.querySelectorAll("#bar .act").forEach(a => a.classList.toggle("cur", +a.dataset.act === f.act));
+}
+const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+// timeline: one marker per act
+const ACTS = ["Home, day five", "The helpers", "The cabinet", "The questions", "The kitchen table"];
+ACTS.forEach((name, i) => { const f = C.frames.find(f => f.act === i + 1), a = document.createElement("div");
+  a.className = "act"; a.dataset.act = i + 1; a.style.left = (f.t0 / C.total * 100) + "%"; a.textContent = (i + 1) + " " + name; $("bar").appendChild(a); });
+$("bar").addEventListener("click", e => { const r = $("bar").getBoundingClientRect(); seek((e.clientX - r.left) / r.width * C.total); });
+function seek(t) { audio.currentTime = Math.max(0, Math.min(C.total - .05, t)); render(audio.currentTime); }
+
+let raf = 0;
+function loop() { render(audio.currentTime); raf = requestAnimationFrame(loop); }
+function play() { $("start").style.display = "none"; audio.play(); $("play").textContent = "❚❚"; cancelAnimationFrame(raf); loop(); }
+function pause() { audio.pause(); $("play").textContent = "▶"; }
+audio.addEventListener("ended", () => { $("play").textContent = "▶"; });
+$("play").onclick = () => audio.paused ? play() : pause();
+$("start").onclick = play; $("start").onkeydown = e => (e.key === "Enter" || e.key === " ") && play();
+$("cc").onclick = () => { document.body.classList.toggle("nocc"); $("cc").setAttribute("aria-pressed", !document.body.classList.contains("nocc")); };
+addEventListener("keydown", e => {
+  if (e.key === " ") { e.preventDefault(); audio.paused ? play() : pause(); }
+  if (e.key === "ArrowRight") seek(audio.currentTime + 5); if (e.key === "ArrowLeft") seek(audio.currentTime - 5);
+});
+
+function fit() {
+  const rec = document.body.classList.contains("record"), avail = innerHeight - (rec ? 0 : 64), s = Math.min(innerWidth / 1280, avail / 720);
+  const v = $("viewport"); v.style.transform = `scale(${s})`; v.style.left = ((innerWidth - 1280 * s) / 2) + "px"; v.style.top = ((avail - 720 * s) / 2) + "px";
+}
+const qs = new URLSearchParams(location.search);
+if (qs.has("record")) document.body.classList.add("record");
+addEventListener("resize", fit); fit();
+render(+qs.get("t") || 0);
+if (qs.has("t")) $("start").style.display = "none";
+window.film = { play, pause, seek, render };  // for Playwright screenshots and MP4 capture
+</script>
+</body>
+</html>
