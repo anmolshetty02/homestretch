@@ -1,0 +1,7 @@
+{
+  "model": "deepseek-flash",
+  "prompt": "plan_extract_v1",
+  "sheet_range": "6-15",
+  "sheets": 10,
+  "passed": 10
+}

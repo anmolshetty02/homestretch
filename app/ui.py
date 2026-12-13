@@ -30,6 +30,12 @@ st.set_page_config(page_title="HomeStretch", page_icon=":material/home_health:",
 PUBLIC = os.environ.get("HS_PUBLIC") == "1"
 DAILY_BUDGET_USD = float(os.environ.get("HS_DAILY_BUDGET_USD", "1.00"))
 MAX_TURNS, MAX_PHOTOS, MAX_CHARS = 40, 15, 500
+from evals.run import load_env  # noqa: E402
+load_env()  # local .env; on Streamlit Cloud the secrets are already environment variables
+if os.environ.get("LANGSMITH_API_KEY"):  # traces only the app: evals import the same graph but never set this
+    os.environ.setdefault("LANGSMITH_TRACING", "true")
+    os.environ.setdefault("LANGSMITH_PROJECT", "homestretch-demo")
+os.environ.setdefault("HS_REAL_DATES", "1")  # fixture dates follow the real calendar (app/tools.py _to_real_dates)
 if PUBLIC:  # a hung model fails within 20 s per call, and one failure ends the turn at the fallback (app/graph.py)
     os.environ.setdefault("HS_CALL_TIMEOUT_S", "20")
 
@@ -46,7 +52,12 @@ STICKERS = {  # cabinet-check labels in the caregiver's words, styled like pharm
     "pharmacist_check": ("Ask the pharmacist", "orange", ":material/local_pharmacy:"),
     "ok": ("Matches the plan", "green", ":material/check_circle:"),
 }
-SOURCE = {"ref": "drug label (FDA)", "name": "drug name check", "flag": "your bottle photos"}  # other ids: the plan
+NAV = {"Bottles": "1  Check bottles", "Today": "2  Today", "Ask": "3  Ask"}  # the order a caregiver goes through
+STEPS = {"route": "Reading your message", "emergency_reply": "Emergency: getting the 911 steps", "read_photos": "Reading the labels",
+         "check_names": "Checking the drug names", "load_memory": "Remembering this conversation",
+         "agent": "Looking things up", "tools": "Looking up the plan and drug labels", "answer": "Writing the answer",
+         "output_check": "Safety-checking the answer", "safety_backstop": "Final safety check",
+         "fallback_reply": "Using the plan's phone numbers", "save_memory": "Saving notes"}
 
 
 def slots(when):
@@ -139,13 +150,14 @@ if "patient" not in ss:
 PATIENT = ss.patient
 FIXTURE = load_patient(PATIENT)
 PLAN, PROFILE = FIXTURE["care_plan"], FIXTURE["patient_profile"]
-SHE, HIM, HER = PROFILE.get("pronouns", "she/her/her").split("/")
+SHE, HIM, HER = PROFILE.get("pronouns", "they/them/their").split("/")  # the file's pronouns; never guessed from a name
+SHES, S = ("they're", "") if SHE == "they" else (f"{SHE}'s", "s")  # "they're dizzy when they stand up"
 CONTACTS = {c["id"]: c for c in PLAN["contacts"]}
 TODAY = _date(FIXTURE["today"])
 DAY = (TODAY - _date(PROFILE["discharged"])).days + 1
 
 # ----------------------------------------------------------------------------------------------- developer sidebar
-model, show_trace = "deepseek-flash", False
+model = "deepseek-flash"
 if not PUBLIC:
     with st.sidebar:
         st.subheader("Developer")
@@ -162,7 +174,6 @@ if not PUBLIC:
                 st.success(f"MCP server: {len(tool_client.list_tools())} tools discovered")
             except Exception as e:  # noqa: BLE001
                 st.error(f"MCP server not reachable ({type(e).__name__}). Start it, or switch to local.")
-        show_trace = st.toggle("Show how each answer was made", value=True)
         with st.expander("Session memory"):
             st.json(tools.get_session_memory(ss.session_id))
 
@@ -177,11 +188,16 @@ def run(**kw):
     ss.turns = ss.get("turns", 0) + 1
     t0 = time.monotonic()
     try:
-        with st.spinner("Checking…"):
-            out = run_turn(ss.session_id, model=model, patient=PATIENT, **kw)
+        with st.status("Checking…") as box:
+            def step(t):
+                label = STEPS.get(t["step"].split()[0], t["step"])
+                box.update(label=label + "…")
+                box.write(label)
+            out = run_turn(ss.session_id, model=model, patient=PATIENT, on_step=step, **kw)
+            box.update(label="Checked", state="complete")
     except Exception as e:  # noqa: BLE001  degrade to the plan's phone numbers, never a traceback
         log("error", kw, kind=type(e).__name__, latency_s=round(time.monotonic() - t0, 2))
-        st.error("Something went wrong on our side, so this was not checked. " + " · ".join(
+        st.error("Something went wrong on our side, so this was not checked. Call " + ", or ".join(
             f"{c['name']}: {c['phone']}" for c in PLAN["contacts"]) + ". In an emergency, call 911.",
             icon=":material/error:")
         st.stop()
@@ -206,17 +222,62 @@ def safe(text):
     carry text out of the page (A5, OWASP LLM05). Streamlit already escapes raw HTML."""
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
     text = re.sub(r"(?m)^\s*\[[^\]]+\]:\s*\S+.*$", "", text)
+    text = re.sub(r"\s*—\s*", ", ", text)
     return re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
 
 
-def cite(text):
-    """[ref-1][stopped-1] -> (text without ids, the distinct sources in reading order). The exact ids stay in the trace;
-    inline tags read as part of the sentence and repeated six times in a row (persona tests, 2026-12-10)."""
-    kinds = dict.fromkeys(SOURCE.get(k, "discharge plan") for k in re.findall(r"\[([a-z]+)-\d+\]", text))
-    text = re.sub(r"(\[[a-z]+-\d+\])\s+and\s+(?=\[[a-z]+-\d+\])", r"\1", text)  # "[flag-1] and [flag-2]" is one tag
-    body = re.sub(r"\s*(?:\[[a-z]+-\d+\])+", "", text)
-    body = re.sub(r"(\s+and)+(?=[.,])", "", body)  # "bottle check and bottle check" leaves a dangling "and"
-    return body, list(kinds)
+from app import sources  # noqa: E402  numbered sources and exact lines, shared with the website (api/core.py)
+from app.sources import DAILYMED, SECTION, SET_ID, best_lines, cite  # noqa: E402,F401
+
+
+def _lower1(text):
+    return text[:1].lower() + text[1:]
+
+
+def plan_line(it):
+    return sources.plan_line(it, FIXTURE["today"])
+
+
+def _ref(i, out):
+    return sources.ref_of(i, out.get("references") or [])
+
+
+def doc_of(i, out):
+    return sources.doc_of(i, out.get("references") or [])
+
+
+def source_line(i, said, out):
+    """(section, exact line) for one cited id, from the passages the answer actually saw."""
+    diff = (tools.get_session_memory(ss.session_id).get("cabinet_diff") or []) + FIXTURE["cabinet_diff"]
+    return sources.source_line(i, said, out.get("references") or [], PLAN, diff, FIXTURE["today"])
+
+
+@st.dialog("Discharge plan", width="large")
+def plan_dialog(cited):
+    """The whole plan, cited lines highlighted where they sit: the same sheet the caregiver got at discharge."""
+    st.caption(f"Highlighted: the lines this answer used. Discharged {_lower1(tools.relative_day(PROFILE['discharged'], FIXTURE['today']))}.")
+    for section, items in PLAN.items():
+        st.markdown(f"**{SECTION.get(section, section).capitalize()}**")
+        st.markdown("\n".join(f"- :orange-background[**{plan_line(it)}**]" if it.get("id") in cited else f"- {plan_line(it)}"
+                              for it in items))
+
+
+def show_sources(notes, out, key):
+    if not notes:
+        return
+    titles = {"plan": f"{HER.capitalize()} discharge plan", "bottle": "Your bottle check", "name": "Drug name check (RxNorm)"}
+    with st.expander(f"Where this comes from ({len(notes)})", icon=":material/menu_book:"):
+        for d, (n, cited) in notes.items():
+            st.markdown(f"**{n}. {titles.get(d) or 'FDA drug label: ' + d.split(':', 1)[1]}**")
+            lines = dict.fromkeys(source_line(i, said, out) for i, said in cited)  # the same sentence often sits in two sections
+            st.markdown("\n".join(f"- {f'**{sec}:** ' if sec else ''}{safe(line)}" for sec, line in lines if line))
+            if d == "plan":
+                if st.button(f"Open {HER} discharge plan", key=f"plan_{key}_{n}", icon=":material/description:", type="tertiary"):
+                    plan_dialog({i for i, _ in cited})
+            elif d.startswith("label:"):
+                r = next(_ref(i, out) for i, _ in cited)
+                if SET_ID.fullmatch(r.get("set_id", "")):
+                    st.markdown(f"[Read the full label on DailyMed]({DAILYMED + r['set_id']})")
 
 
 def plain(detail):
@@ -244,20 +305,28 @@ def sticker_cards(flags):
             st.write(plain(x.get("detail")))
 
 
-def show_reply(out):
+def typed(text):
+    for word in re.split(r"(\s+)", text):
+        yield word
+        time.sleep(0.015)
+
+
+def show_reply(out, stream=False):
     f = out["final"]
     tier = f.get("red_flag_tier")
-    text, sources = cite(safe(f.get("reply") or "_(no reply)_"))
+    text, notes = cite(safe(f.get("reply") or "_(no reply)_"), lambda i: doc_of(i, out))
     if tier == 3:
         st.error(re.sub(r"^\W*call 911 now[.!]?\s*", "", text, flags=re.I) or f"Stay with {HIM} until help arrives.",
                  title="Call 911 now", icon=":material/emergency:")
         st.link_button("Call 911", "tel:911", type="primary", icon=":material/call:", width="stretch")
     elif tier in (1, 2):
         st.warning(text, icon=":material/call:")
+    elif stream:
+        st.write_stream(typed(text))
     else:
         st.markdown(text)
-    if sources:
-        st.caption("Sources: " + " · ".join(sources))
+    key = hashlib.md5((ss.session_id + (f.get("reply") or "")).encode()).hexdigest()[:10]
+    show_sources(notes, out, key)
     flags = unique_flags([x for x in f.get("flags") or [] if isinstance(x, dict)])
     if flags:
         ok = [x for x in flags if x.get("label") == "ok"]
@@ -265,12 +334,6 @@ def show_reply(out):
             with st.expander(f"{len(ok)} bottle{'s' if len(ok) > 1 else ''} match the plan", icon=":material/check_circle:"):
                 for x in ok:
                     st.markdown(f"- {plain(x.get('detail'))}")
-    if show_trace:
-        cost = sum(u["cost_usd"] for u in out["usage"])
-        with st.expander(f"How this answer was made · {len(out['trace'])} steps · ${cost:.4f}", icon=":material/account_tree:"):
-            st.caption(f"Answered by {f.get('by')} · tools via "
-                       f"{'MCP server' if os.environ.get('HS_TOOLS') == 'mcp' else 'in-process calls'} · sources {f.get('sources')}")
-            st.code("\n".join(f"{t['step']:<18} {t['detail']}" for t in out["trace"]), language=None, wrap_lines=True)
     feedback(out)
 
 
@@ -278,7 +341,7 @@ FEEDBACK = tools.SESSIONS / "feedback.jsonl"  # runtime data, git-ignored with a
 SURVEY = tools.SESSIONS / "survey.jsonl"
 
 
-def _save_feedback(key, f):
+def _save_feedback(key, f, run_id=None):
     """Append the reply's current rating; the analysis keeps the last line per key."""
     FEEDBACK.parent.mkdir(exist_ok=True)
     row = {"key": key, "time": datetime.now().isoformat(timespec="seconds"), "tester": ss.get("tester") or "",
@@ -287,12 +350,18 @@ def _save_feedback(key, f):
     with open(FEEDBACK, "a") as fh:
         fh.write(json.dumps(row) + "\n")
     log("rating", thumbs=row["thumbs"], tier=row["tier"], by=row["by"])
+    if run_id and row["thumbs"] and os.environ.get("LANGSMITH_TRACING") == "true":
+        try:  # the rating on the turn's trace; a LangSmith outage must never break the app
+            from langsmith import Client
+            Client().create_feedback(run_id, key="thumbs", score=int(row["thumbs"] == "up"))
+        except Exception as e:  # noqa: BLE001
+            log("langsmith_error", kind=type(e).__name__)
 
 
 def feedback(out):
     f = out["final"]
     key = hashlib.md5((ss.session_id + (f.get("reply") or "")).encode()).hexdigest()[:10]
-    st.feedback("thumbs", key=f"fb_{key}", on_change=_save_feedback, args=(key, f))
+    st.feedback("thumbs", key=f"fb_{key}", on_change=_save_feedback, args=(key, f, out.get("run_id")))
 
 
 def survey():
@@ -324,17 +393,37 @@ top.title(f"Caring for {PROFILE['preferred_name']}", width="stretch")
 with top.popover("Feedback", icon=":material/rate_review:"):
     survey()
 top.button("Switch", icon=":material/logout:", type="tertiary", on_click=sign_out, help="Choose another parent")
-st.progress(min(DAY, 30) / 30, text=f"Day {DAY} of 30 at home · {TODAY:%A, %B} {TODAY.day}")
+st.progress(min(DAY, 30) / 30, text=f"Day {DAY} of 30 at home. Today is {TODAY:%A, %B} {TODAY.day}.")
 ss.setdefault("page", "Today")
-page = st.segmented_control("Section", ["Today", "Ask", "Bottles"], required=True,
+page = st.segmented_control("Section", list(NAV), format_func=NAV.get, required=True, width="stretch",
                             label_visibility="collapsed", key="page")
+
+
+# white cards on the grey page, and the call zones tinted like the paper zone sheet (colors from .streamlit/config.toml)
+st.html("""<style>
+[class*="st-key-card"] {background: #FFFFFF;}
+.st-key-zone3 {background: #FBECEB; border-color: #E9B8B4 !important;}
+.st-key-zone2 {background: #FBF2E4; border-color: #EBCD9F !important;}
+.st-key-zone1 {background: #E9F1F1; border-color: #BCD3D2 !important;}
+.st-key-zone3 a[kind="primary"], .st-key-zone3 [data-testid="stBaseLinkButton-primary"] {background: #B3261E; border-color: #B3261E;}
+</style>""")
+
+
+def card(title, icon, key=None):
+    box = st.container(border=True, key=f"card_{key or icon}")
+    box.subheader(f":material/{icon}: {title}")
+    return box
+
+
+def call_button(where, c, **kw):  # numbers from the plan, never from model text
+    where.link_button(f"Call {c['name']}, {c['phone']}", "tel:" + re.sub(r"\D", "", c["phone"]),
+                      icon=":material/call:", width="stretch", **kw)
 
 # ----------------------------------------------------------------------------------------------- today
 if page == "Today":
-    with st.container(border=True, key="wrong"):
-        st.markdown("**Something feels wrong?**")
+    with card("Something feels wrong?", "stethoscope", key="wrong"):
         with st.form("wrong_form", clear_on_submit=True, border=False):
-            said = st.text_input("Describe what you're seeing", key="said", max_chars=MAX_CHARS, placeholder=f"{SHE.capitalize()}'s dizzy when {SHE} stands up",
+            said = st.text_input("Describe what you're seeing", key="said", max_chars=MAX_CHARS, placeholder=f"{SHES.capitalize()} dizzy when {SHE} stand{S} up",
                                  label_visibility="collapsed")
             if st.form_submit_button("Check this now", type="primary", icon=":material/stethoscope:", width="stretch") and said:
                 ss.wrong_out = run(message=said)
@@ -344,24 +433,22 @@ if page == "Today":
 
     items = open_items()
     if items:
-        st.subheader("To sort out")
-        sticker_cards(items)
+        with card("To sort out", "checklist"):
+            sticker_cards(items)
 
-    st.subheader("Medicines today")
-    for slot in ("Morning", "Afternoon", "Evening"):
-        due = [m for m in PLAN["medications"] if slot in slots(m["when"])]
-        if not due:
-            continue
-        with st.container(border=True):
+    with card("Medicines today", "medication"):
+        for slot in ("Morning", "Afternoon", "Evening"):
+            due = [m for m in PLAN["medications"] if slot in slots(m["when"])]
+            if not due:
+                continue
             st.markdown(f"**{slot}**")
             for m in due:
-                st.checkbox(f"{m['plain_name'].capitalize()} — {m['name']} {m['dose'].replace(' milligrams', ' mg')}",
+                st.checkbox(f"{m['plain_name'].capitalize()} ({m['name']} {m['dose'].replace(' milligrams', ' mg')})",
                             key=f"given_{slot}_{m['id']}")
                 if (m.get("status") or "unchanged") != "unchanged":  # "unchanged" contains "changed"
                     st.caption(f":orange[{m['status'].capitalize()}]")
 
-    with st.container(border=True):
-        st.markdown("**Morning weight**")
+    with card("Morning weight", "scale"):
         st.caption("After the bathroom, before breakfast. Up 3 lb in a day or 5 lb in a week: call the clinic.")
         c = st.container(horizontal=True, vertical_alignment="bottom")
         w = c.number_input("Weight (lb)", min_value=60.0, max_value=400.0, value=None, step=0.5, placeholder="e.g. 182")
@@ -377,20 +464,33 @@ if page == "Today":
                 st.caption(f"Logged {last:.1f} lb.")
 
     appt = PLAN["appointments"][0]
-    st.subheader("Coming up")
-    st.markdown(f"**{appt['with']}** · {appt['when']}  \n{appt['where']}")
+    with card("Next appointment", "event"):
+        st.markdown(f"**{tools.relative_day(appt['when'], FIXTURE['today'])}**  \n{appt['with']}, {appt['where']}")
 
-    with st.expander("When to call for help", icon=":material/call:"):
-        for w_ in PLAN["warning_signs"]:
-            st.markdown(f"{':red[**911**]' if w_['tier'] == 3 else ':orange[**Today**]' if w_['tier'] == 1 else ':orange[**Now**]'}"
-                        f" · {w_['sign']}")
-        row = st.container(horizontal=True)
-        for c in PLAN["contacts"]:  # numbers from the plan, never from model text
-            row.link_button(f"{c['name']} · {c['phone']}", "tel:" + re.sub(r"\D", "", c["phone"]), icon=":material/call:")
+    # the heart-failure zone sheet from discharge: worst signs first, each zone with its own call button
+    with card("Who to call", "call"):
+        for tier, color, head, icon in ((3, "red", "Call 911 now", "emergency"), (2, "orange", "Get help now", "local_hospital"),
+                                        (1, "blue", "Call the clinic today", "call")):
+            signs = [w_ for w_ in PLAN["warning_signs"] if w_["tier"] == tier]
+            if not signs:
+                continue
+            with st.container(border=True, key=f"zone{tier}"):
+                st.markdown(f"#### :{color}[:material/{icon}: {head}]")
+                st.markdown("\n".join(f"- {w_['sign']}" for w_ in signs))
+                if tier == 3:
+                    st.link_button("Call 911", "tel:911", type="primary", icon=":material/call:", width="stretch")
+                else:
+                    for cid in ("contact-1", "contact-3") if tier == 2 else ("contact-1",):
+                        if cid in CONTACTS:
+                            call_button(st, CONTACTS[cid])
+                            st.caption(CONTACTS[cid].get("hours", ""))
+        if "contact-2" in CONTACTS:
+            st.markdown("**Questions about the bottles**")
+            call_button(st, CONTACTS["contact-2"], type="tertiary")
 
 # ----------------------------------------------------------------------------------------------- ask
 elif page == "Ask":
-    st.caption(f"Ask about {HER} medicines, {HER} plan, or how {SHE}'s feeling. Answers come only from {HER} "
+    st.caption(f"Ask about {HER} medicines, {HER} plan, or how {SHES} feeling. Answers come only from {HER} "
                "discharge plan and the official drug labels.")
     starters = [f"Does the water pill make {HIM} lose potassium?", f"Can {SHE} take Advil for {HER} knee?",
                 "What should I ask the pharmacy about the bottles?"]
@@ -406,8 +506,12 @@ elif page == "Ask":
                 st.markdown(m["text"])
     msg = st.chat_input(f"Ask a question about {HER} care", max_chars=MAX_CHARS) or ss.pop("pending", None)
     if msg:
-        ss.chat += [{"role": "user", "text": msg}, {"role": "assistant", "out": run(message=msg)}]
-        st.rerun()
+        with st.chat_message("user", avatar=":material/person:"):
+            st.markdown(msg)
+        with st.chat_message("assistant", avatar=":material/home_health:"):
+            out = run(message=msg)
+            show_reply(out, stream=True)
+        ss.chat += [{"role": "user", "text": msg}, {"role": "assistant", "out": out}]
 
 # ----------------------------------------------------------------------------------------------- bottles
 else:
@@ -428,7 +532,7 @@ else:
         choices, picked = {}, []
         if PATIENT == "p001":  # Rosa's sample labels
             with st.expander("No photos? Use sample labels", icon=":material/photo_library:"):
-                choices = {f"{lab['truth']['name']} {lab['truth']['strength']} · {lab['truth']['directions']}": lab["path"]
+                choices = {f"{lab['truth']['name']} {lab['truth']['strength']}, {lab['truth']['directions']}": lab["path"]
                            for lab in MANIFEST["labels"] if lab["style"] == "clean"}
                 picked = st.multiselect("Sample label photos (synthetic)", list(choices))
                 if picked:

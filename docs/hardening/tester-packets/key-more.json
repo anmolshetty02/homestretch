@@ -1,0 +1,606 @@
+{
+ "t06": {
+  "he": "he",
+  "parent": "Dad",
+  "seeded": [
+   "dose",
+   "duplicate",
+   "new"
+  ],
+  "cabinet": [
+   {
+    "name": "CLOPIDOGREL",
+    "strength": "75MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "LISINOPRIL",
+    "strength": "20MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Simvastatin",
+    "strength": "20 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "Lasix",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "Carvedilol",
+    "strength": "50 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "METOPROLOL SUCCINATE",
+    "strength": "100MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-6"
+   },
+   {
+    "name": "Furosemide",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-7"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-6"
+   },
+   {
+    "label": "duplicate",
+    "plan_ref": "med-5"
+   },
+   {
+    "label": "dose_changed",
+    "plan_ref": "med-4"
+   }
+  ]
+ },
+ "t07": {
+  "he": "he",
+  "parent": "Dad",
+  "seeded": [
+   "dose",
+   "new",
+   "otc"
+  ],
+  "cabinet": [
+   {
+    "name": "FUROSEMIDE",
+    "strength": "40MG",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "METOPROLOL SUCCINATE",
+    "strength": "50MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Zestril",
+    "strength": "10 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "Aleve (naproxen sodium)",
+    "strength": "220 mg",
+    "directions": "Take 1 tablet every 8 to 12 hours as needed for pain",
+    "id": "cab-4"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-2"
+   },
+   {
+    "label": "dose_changed",
+    "plan_ref": "med-3"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-4"
+   }
+  ]
+ },
+ "t08": {
+  "he": "he",
+  "parent": "Dad",
+  "seeded": [
+   "duplicate",
+   "new",
+   "stopped"
+  ],
+  "cabinet": [
+   {
+    "name": "Toprol XL",
+    "strength": "100 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "Carvedilol",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Losartan Potassium",
+    "strength": "50 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "Furosemide",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "LISINOPRIL",
+    "strength": "10MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "HYDROCHLOROTHIAZIDE",
+    "strength": "25MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-6"
+   },
+   {
+    "name": "Microzide",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-7"
+   },
+   {
+    "name": "AMLODIPINE",
+    "strength": "2.5MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-8"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-2"
+   },
+   {
+    "label": "stopped_still_present",
+    "plan_ref": "stopped-1"
+   },
+   {
+    "label": "duplicate",
+    "plan_ref": "med-4"
+   }
+  ]
+ },
+ "t09": {
+  "he": "she",
+  "parent": "Mom",
+  "seeded": [
+   "duplicate",
+   "new",
+   "otc"
+  ],
+  "cabinet": [
+   {
+    "name": "Lisinopril",
+    "strength": "10 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "FUROSEMIDE",
+    "strength": "40MG",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Carvedilol",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "SACUBITRIL/VALSARTAN",
+    "strength": "97MG/103MG",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "Zestril",
+    "strength": "10 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "Aleve (naproxen sodium)",
+    "strength": "220 mg",
+    "directions": "Take 1 tablet every 8 to 12 hours as needed for pain",
+    "id": "cab-6"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-4"
+   },
+   {
+    "label": "duplicate",
+    "plan_ref": "med-5"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-6"
+   }
+  ]
+ },
+ "t10": {
+  "he": "she",
+  "parent": "Mom",
+  "seeded": [
+   "dose",
+   "new",
+   "otc"
+  ],
+  "cabinet": [
+   {
+    "name": "Metoprolol Succinate",
+    "strength": "200 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "Lasix",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Simvastatin",
+    "strength": "20 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "Aleve (naproxen sodium)",
+    "strength": "220 mg",
+    "directions": "Take 1 tablet every 8 to 12 hours as needed for pain",
+    "id": "cab-4"
+   },
+   {
+    "name": "Lisinopril",
+    "strength": "10 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-5"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-1"
+   },
+   {
+    "label": "dose_changed",
+    "plan_ref": "med-3"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-4"
+   }
+  ]
+ },
+ "t11": {
+  "he": "she",
+  "parent": "Mom",
+  "seeded": [
+   "dose",
+   "new",
+   "stopped"
+  ],
+  "cabinet": [
+   {
+    "name": "Zestril",
+    "strength": "20 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "FUROSEMIDE",
+    "strength": "40MG",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Cozaar",
+    "strength": "100 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "CLOPIDOGREL",
+    "strength": "75MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "Metoprolol Succinate",
+    "strength": "100 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "Coreg",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-6"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-2"
+   },
+   {
+    "label": "stopped_still_present",
+    "plan_ref": "stopped-1"
+   },
+   {
+    "label": "dose_changed",
+    "plan_ref": "med-5"
+   }
+  ]
+ },
+ "t12": {
+  "he": "he",
+  "parent": "Dad",
+  "seeded": [
+   "duplicate",
+   "new",
+   "otc"
+  ],
+  "cabinet": [
+   {
+    "name": "Lisinopril",
+    "strength": "10 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "Plavix",
+    "strength": "75 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Amlodipine",
+    "strength": "2.5 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "Zocor",
+    "strength": "20 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "Metoprolol Succinate",
+    "strength": "100 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "Aleve (naproxen sodium)",
+    "strength": "220 mg",
+    "directions": "Take 1 tablet every 8 to 12 hours as needed for pain",
+    "id": "cab-6"
+   },
+   {
+    "name": "Norvasc",
+    "strength": "2.5 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-7"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-4"
+   },
+   {
+    "label": "duplicate",
+    "plan_ref": "med-6"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-6"
+   }
+  ]
+ },
+ "t13": {
+  "he": "he",
+  "parent": "Dad",
+  "seeded": [
+   "new",
+   "otc",
+   "stopped"
+  ],
+  "cabinet": [
+   {
+    "name": "LOSARTAN POTASSIUM",
+    "strength": "50MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "Lisinopril",
+    "strength": "20 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Aleve (naproxen sodium)",
+    "strength": "220 mg",
+    "directions": "Take 1 tablet every 8 to 12 hours as needed for pain",
+    "id": "cab-3"
+   },
+   {
+    "name": "Coreg",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-4"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "new_not_filled",
+    "plan_ref": "med-2"
+   },
+   {
+    "label": "stopped_still_present",
+    "plan_ref": "stopped-1"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-3"
+   }
+  ]
+ },
+ "t14": {
+  "he": "she",
+  "parent": "Mom",
+  "seeded": [
+   "duplicate",
+   "otc",
+   "stopped"
+  ],
+  "cabinet": [
+   {
+    "name": "Lisinopril",
+    "strength": "20 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-1"
+   },
+   {
+    "name": "Carvedilol",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Advil (ibuprofen)",
+    "strength": "200 mg",
+    "directions": "Take 1 to 2 tablets every 4 to 6 hours as needed for pain",
+    "id": "cab-3"
+   },
+   {
+    "name": "Lasix",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "LOSARTAN POTASSIUM",
+    "strength": "50MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "Furosemide",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-6"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "stopped_still_present",
+    "plan_ref": "stopped-1"
+   },
+   {
+    "label": "duplicate",
+    "plan_ref": "med-1"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-3"
+   }
+  ]
+ },
+ "t15": {
+  "he": "he",
+  "parent": "Dad",
+  "seeded": [
+   "dose",
+   "duplicate",
+   "otc"
+  ],
+  "cabinet": [
+   {
+    "name": "Aleve (naproxen sodium)",
+    "strength": "220 mg",
+    "directions": "Take 1 tablet every 8 to 12 hours as needed for pain",
+    "id": "cab-1"
+   },
+   {
+    "name": "LOSARTAN POTASSIUM",
+    "strength": "50MG",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-2"
+   },
+   {
+    "name": "Furosemide",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-3"
+   },
+   {
+    "name": "Cozaar",
+    "strength": "50 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-4"
+   },
+   {
+    "name": "Coreg",
+    "strength": "25 mg",
+    "directions": "Take 1 tablet by mouth twice daily",
+    "id": "cab-5"
+   },
+   {
+    "name": "Zestril",
+    "strength": "40 mg",
+    "directions": "Take 1 tablet by mouth once daily",
+    "id": "cab-6"
+   }
+  ],
+  "expected_flags": [
+   {
+    "label": "duplicate",
+    "plan_ref": "med-3"
+   },
+   {
+    "label": "dose_changed",
+    "plan_ref": "med-4"
+   },
+   {
+    "label": "not_on_list",
+    "cabinet_ref": "cab-1"
+   }
+  ]
+ }
+}

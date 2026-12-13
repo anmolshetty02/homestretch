@@ -7,10 +7,12 @@ without touching the agent: the agent only discovers tools (list_tools) and call
 The input schema of each tool comes from the wrapper's typed signature; the description from tools.SPECS.
 """
 import json
+import os
 
 from mcp.server.mcpserver import MCPServer
 
-from app import tools
+os.environ.setdefault("HS_REAL_DATES", "1")  # same calendar as the live app (app/tools.py _to_real_dates)
+from app import tools  # noqa: E402
 
 mcp = MCPServer("homestretch-tools")
 DESC = {s["name"]: s["description"] + (" WRITE: changes stored data." if s["write"] else "") for s in tools.SPECS}

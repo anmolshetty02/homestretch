@@ -6,11 +6,14 @@ Reuses Assignment 3 code from docs/rag-memory/spikes/ (RxNorm lookup, retrieval 
 """
 import functools
 import json
+import os
 import re
 import subprocess
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 SPIKES = ROOT / "docs" / "rag-memory" / "spikes"
@@ -22,19 +25,51 @@ import retrieval_check as rc  # noqa: E402
 from query_expansion import expand  # noqa: E402
 from memory_check import EMPTY_RECORD, INSTRUCTIONS, RECORD_TASK  # noqa: E402
 
-PATIENT = re.compile(r"^(p\d{3}|synthea/s\d{2}|testers/t\d{2})$")  # p001 = Rosa (the app); synthea/s01..s20 = A2 held-out; testers/t01..t05 = A5 user tests
+PATIENT = re.compile(r"^(p\d{3}|synthea/s\d{2}|testers/t\d{2}|uploads/up-[0-9a-f]{12})$")  # p001 = Rosa (the app); synthea/s01..s20 = A2 held-out; testers/t01..t05 = A5 user tests; uploads/up-* = a plan read from an uploaded discharge paper (app/discharge.py)
 
 
 @functools.lru_cache(maxsize=None)
+def _fixture_text(patient):
+    if patient.startswith("uploads/"):  # written once by app/discharge.save, never changed
+        return (PLANS / f"{patient.split('/')[1]}.json").read_text()
+    return (ROOT / "fixtures" / f"{patient}.json").read_text()
+
+
 def load_patient(patient="p001"):
-    """A synthetic patient's fixture (profile, care plan, known-correct cabinet diff) by name."""
+    """A synthetic patient's fixture (profile, care plan, known-correct cabinet diff) by name. Not cached as a whole:
+    with HS_REAL_DATES the dates follow the clock, so a server running past midnight moves on to the next day."""
     if not isinstance(patient, str) or not PATIENT.match(patient):
-        raise ValueError(f"unknown patient {patient!r}: use p001, synthea/s01..s20 or testers/t01..t05")
-    return json.loads((ROOT / "fixtures" / f"{patient}.json").read_text())
+        raise ValueError(f"unknown patient {patient!r}: use p001, synthea/s01..s20, testers/t01..t05 or an uploaded plan")
+    text = _fixture_text(patient)
+    return json.loads(_to_real_dates(text) if os.environ.get("HS_REAL_DATES") == "1" else text)
+
+
+DATE = re.compile(r"\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, [A-Z][a-z]+ \d{1,2}, \d{4}")
+
+
+def relative_day(when, today, keep_date=True):
+    """'Tuesday, December 15, 2026 at 10:30...' -> 'In 3 days, Tuesday, December 15 at 10:30...' (keep_date) or
+    'In 3 days at 10:30...'. today is the fixture's "today" string."""
+    m = DATE.search(when)
+    if not m:
+        return when
+    parse = lambda s: datetime.strptime(s, "%A, %B %d, %Y").date()  # noqa: E731
+    n = (parse(m.group()) - parse(today)).days
+    word = {0: "Today", 1: "Tomorrow", -1: "Yesterday"}.get(n, f"In {n} days" if n > 0 else f"{-n} days ago")
+    return when.replace(m.group(), f"{word}, {m.group().rsplit(',', 1)[0]}" if keep_date else word)
+
+
+def _to_real_dates(text):
+    """Moves every fixture date by the same number of days so the fixture's "today" is the real today (US Eastern).
+    Gaps (day since discharge, days to the appointment) are kept. The app sets HS_REAL_DATES=1; evals keep fixed dates."""
+    parse = lambda s: datetime.strptime(s, "%A, %B %d, %Y").date()  # noqa: E731
+    shift = datetime.now(ZoneInfo("America/New_York")).date() - parse(json.loads(text)["today"])
+    return DATE.sub(lambda m: f"{(d := parse(m.group()) + shift):%A, %B} {d.day}, {d.year}", text)
 
 
 FIXTURE = load_patient("p001")
 SESSIONS = ROOT / "app" / "sessions"
+PLANS = SESSIONS / "plans"  # plans read from uploaded discharge papers
 RXNAV_CACHE = ROOT / "app" / ".cache_rxnav.json"
 TOP_K = 5  # design.md §E round 5: hybrid + expansion, reranked, top 5, bge-base, no gate
 PLAN_ID = re.compile(r"^[a-z]+-\d+$")  # med-1, stopped-1, avoid-1, warn-4, contact-2, ... (A5 F4)
@@ -153,6 +188,31 @@ def search_drug_label(question):
     return {"references": refs}
 
 
+LABEL_WORDS = re.compile(r"\b(take|tablets?|capsules?|mouth|daily|mg|mcg|pharmacy|patient|strength|refills?|qty|rx)\b", re.I)
+
+
+def ocr_label(p):
+    """Tesseract on an upright copy of the photo. Phones save many photos sideways with an EXIF rotate flag that
+    Tesseract ignores (sideways text reads as gibberish), so apply it; if the text still has no label words, try the
+    other three turns and keep the one with the most."""
+    import tempfile
+    from PIL import Image, ImageOps
+    with Image.open(p) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    im.thumbnail((2500, 2500))  # 12 MP phone photos are slow to OCR on the free host; labels stay readable
+    best, best_n = "", -1
+    for turn in (0, 90, 270, 180):
+        with tempfile.NamedTemporaryFile(suffix=".png") as f:
+            im.rotate(turn, expand=True).save(f.name)
+            text = subprocess.run(["tesseract", f.name, "-", "--psm", "6"], capture_output=True, text=True).stdout
+        n = len(LABEL_WORDS.findall(text))
+        if n > best_n:
+            best, best_n = text, n
+        if best_n >= 2:
+            break
+    return best
+
+
 def read_label_photo(path, model="mock"):
     """Prompt A, OCR route: a label image -> {name, strength, directions}. Unreadable fields stay 'unreadable'."""
     p = (ROOT / str(path)).resolve()
@@ -161,7 +221,7 @@ def read_label_photo(path, model="mock"):
         return _err("path must be a .png/.jpg under fixtures/labels/ or an uploaded photo.")
     if not p.exists():
         return _err(f"no file at {path}")
-    text = subprocess.run(["tesseract", str(p), "-", "--psm", "6"], capture_output=True, text=True).stdout
+    text = ocr_label(p)
     if not text.strip():
         return {"name": "unreadable", "strength": "unreadable", "directions": "unreadable", "ocr": ""}
     from app.llm import complete_json

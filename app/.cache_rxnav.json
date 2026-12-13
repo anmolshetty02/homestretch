@@ -1557,6 +1557,16 @@
    ]
   }
  },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=Metformin%20Hydrochloride": {
+  "idGroup": {
+   "rxnormId": [
+    "235743"
+   ]
+  }
+ },
+ "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=Metformin%20Hydrochloride%20Er": {
+  "idGroup": {}
+ },
  "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=Metoprol0l%20Tartrate": {
   "idGroup": {}
  },

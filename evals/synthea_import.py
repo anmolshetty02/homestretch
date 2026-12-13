@@ -88,7 +88,7 @@ def cabinet_item(med, style):
     return {"name": shown, "strength": strength, "directions": f"Take 1 tablet by mouth {freq}"}
 
 
-def main(skip=0, n_patients=N_PATIENTS, folder="synthea", prefix="s", testers=False):
+def main(skip=0, n_patients=N_PATIENTS, folder="synthea", prefix="s", testers=False, start=1, key_name="key.json"):
     rng = random.Random(SEED)
     patients = {r["Id"]: r for r in csv.DictReader(open(CSV / "patients.csv"))}
     conds = list(csv.DictReader(open(CSV / "conditions.csv")))
@@ -127,7 +127,7 @@ def main(skip=0, n_patients=N_PATIENTS, folder="synthea", prefix="s", testers=Fa
     cases, answer_key = [], {}
     for n, (pid, stay, before, after) in enumerate(chosen, 1):
         pt = patients[pid]
-        fid = f"{prefix}{n:02d}"
+        fid = f"{prefix}{n + start - 1:02d}"
         first = re.sub(r"\d", "", pt["FIRST"])
         he, him, his, parent = ("he", "him", "his", "Dad") if pt["GENDER"] == "M" else ("she", "her", "her", "Mom")
         discharge = ts(stay["STOP"])
@@ -206,6 +206,9 @@ def main(skip=0, n_patients=N_PATIENTS, folder="synthea", prefix="s", testers=Fa
             expected.append({"label": "not_on_list", "cabinet_ref": otc_id})
 
         care_plan = {k: v for k, v in template.items()}
+        visit = f"{discharge + timedelta(days=7):%A, %B %-d, %Y}"  # Rosa's gap: follow-up a week after discharge
+        care_plan["appointments"] = [{**a, "when": re.sub(r"^\w+day, \w+ \d+, \d{4}", visit, a["when"])}
+                                     for a in template["appointments"]]
         care_plan["medications"] = [{k: v for k, v in m.items() if k not in ("key", "_was", "strength")} for m in plan_meds]
         care_plan["stopped_medications"] = [{k: v for k, v in s.items() if k not in ("key", "strength", "when")} for s in stopped]
         fixture = {
@@ -250,8 +253,9 @@ def main(skip=0, n_patients=N_PATIENTS, folder="synthea", prefix="s", testers=Fa
     if testers:
         out = ROOT / "docs" / "hardening" / "tester-packets"
         out.mkdir(parents=True, exist_ok=True)
-        (out / "key.json").write_text(json.dumps(answer_key, indent=1))
-        print(f"{len(chosen)} tester patients written to fixtures/{folder}/ and {out.relative_to(ROOT)}/key.json")
+        (out / key_name).write_text(json.dumps(answer_key, indent=1))
+        print(f"{len(chosen)} tester patients written to fixtures/{folder}/ and {out.relative_to(ROOT)}/{key_name} "
+              f"({len(candidates)} candidates in all)")
         return
     (ROOT / "evals" / "heldout").mkdir(exist_ok=True)
     (ROOT / "evals" / "heldout" / "synthea.yaml").write_text(
@@ -263,5 +267,7 @@ if __name__ == "__main__":
     import sys
     if "--testers" in sys.argv:  # patients 21-25 of the same shuffle: never seen by any eval or prompt change
         main(skip=N_PATIENTS, n_patients=5, folder="testers", prefix="t", testers=True)
+    elif "--more-testers" in sys.argv:  # patients 26-35: extra take-home packets T6..T15 (final project), also unseen
+        main(skip=N_PATIENTS + 5, n_patients=10, folder="testers", prefix="t", testers=True, start=6, key_name="key-more.json")
     else:
         main()

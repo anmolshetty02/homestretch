@@ -17,6 +17,7 @@ decides which lookups an open question needs. Tools are reached through app/tool
 import functools
 import json
 import re
+import uuid
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -35,10 +36,14 @@ MAX_ROUNDS = 3       # tool-choice calls per turn, so at most 2 rounds of tools 
 MAX_ATTEMPTS = 2     # Prompt B attempts before the fallback reply
 
 
-@functools.lru_cache(maxsize=None)
 def patient_context(patient="p001"):
     """What the graph derives from one patient: the fixture, the tool prompt's plan names, the ids a reply may cite,
     and the contacts for the fallback reply. p001 (Rosa) is the app; synthea/sNN are the A2 held-out patients."""
+    return _context(patient, load_patient(patient)["today"])
+
+
+@functools.lru_cache(maxsize=None)  # keyed by day too, so the app's real-date fixtures roll over at midnight
+def _context(patient, today):
     fx = load_patient(patient)
     names = ", ".join(f"{m['name']} ({m.get('plain_name', '')}; {', '.join(m.get('brands', []))})"
                       for m in fx["care_plan"]["medications"])
@@ -414,14 +419,27 @@ GRAPH = build()
 
 
 def run_turn(session_id, message="", cabinet=None, photos=None, model="mock", history=None, save=True, use_tools=True,
-             gate="off", patient="p001"):
-    """The one entry point for the UI and the evals. Returns {final, trace, usage}."""
+             gate="off", patient="p001", on_step=None):
+    """The one entry point for the UI and the evals. Returns {final, trace, usage}.
+    on_step(trace_entry) is called as each step finishes (the UI's live progress); the reply is only returned whole,
+    after output_check, so no unchecked text is ever shown."""
     start = len(llm.USAGE)
     patient_context(patient)  # unknown patient -> ValueError here, before any model call
     state = {"session_id": session_id, "patient": patient, "message": message, "cabinet": cabinet, "photos": photos, "model": model,
              "save": save, "use_tools": use_tools, "gate": gate, "trace": []}
     if history is not None:
         state["history"] = history
-    out = GRAPH.invoke(state, {"recursion_limit": 25})
+    # run_name/metadata/run_id only show up in LangSmith (when tracing is on); run_id lets the UI attach a rating
+    config = {"recursion_limit": 25, "run_name": "HomeStretch turn", "run_id": uuid.uuid4(),
+              "metadata": {"session_id": session_id, "patient": patient, "model": model}}
+    if on_step is None:
+        out = GRAPH.invoke(state, config)
+    else:
+        seen = 0
+        for out in GRAPH.stream(state, config, stream_mode="values"):
+            for t in out.get("trace", [])[seen:]:
+                on_step(t)
+            seen = len(out.get("trace", []))
     return {"final": out["final"], "trace": out["trace"], "usage": llm.USAGE[start:],
-            "ref_ids": sorted(_references_xml(out.get("references") or [])[1])}
+            "ref_ids": sorted(_references_xml(out.get("references") or [])[1]),
+            "references": out.get("references") or [], "run_id": str(config["run_id"])}  # ref-n / name-n is the n-th entry: the UI quotes it

@@ -656,3 +656,30 @@ The eval harness now targets the MVP, so these prompts no longer render or score
   self-preference bias is possible; both replies come from the same model, so it should not favour either side.
 - **Hypothesis:** the pipeline wins on label and unfamiliar-name questions where it cites a source; ties elsewhere.
 - **Results:** see `docs/workflow/README.md` §4 (usefulness).
+
+## Final project: discharge-paper extraction, Prompt C (`prompts/plan_extract_v1.md`)
+
+- **Date:** 2026-12-13. **Model:** deepseek-flash, thinking off, temperature 0.
+- **Why:** every plan was typed by hand (`fixtures/`), so a caregiver could not bring their own discharge paper, and the
+  A5 tester packets' discharge sheets were never read by the app. Prompt C copies the paper's text (PDF text, or
+  Tesseract on photos) into the plan format the rest of the pipeline already uses.
+- **Design:** copy, never interpret; the paper's own words for names, doses, times, signs; tiers from the paper's action
+  words (911 = 3, go now = 2, call the clinic today = 1); no pronouns or sex guessed. The code (`app/discharge.py`), not
+  the model, decides what is kept: medicine names and doses must be on the paper, phone numbers digit for digit, signs
+  mostly word for word, and a plan with no call-911 sign is refused. The caregiver confirms every line before use.
+- **Test:** `python -m evals.plan_extract --model deepseek-flash` on the five A5 tester sheets
+  (`docs/hardening/tester-packets/T1..T5/discharge-sheet.pdf`) against the typed plans (`fixtures/testers/t01..t05.json`).
+  Gates: every call-911 sign found with tier 3, every medicine's name and dose, every phone number, no invented medicine.
+- **Results (v1, run `results/plan-extract_deepseek-flash_1213-0212`, $0.0082):** 5/5 sheets pass every gate. All 33
+  medicines with the right name, dose, times and new/changed status; 30/30 warning signs with the right tier (all five
+  call-911 signs); every phone number, stopped medicine, avoid instruction, discharge day and appointment. Mock: all
+  five refused (no medicines read), the safe outcome. Photo route, Pat's two pages rendered at 150 dpi and read by
+  Tesseract: also passes every gate. Not tested: real phone photos of paper, other hospitals' layouts, handwriting.
+- **Code fix, same prompt (run `results/plan-extract_deepseek-flash_1213-021953`):** the model put the paper's
+  "water pill: removes extra fluid ..." into `purpose` for 6 of Pat's 7 medicines, so the everyday name was lost.
+  `build_plan` now splits a short "name:" prefix off `purpose` (still the paper's own words). Everyday names 33/33.
+- **Unseen sheets (T6–T15, made after v1 was written from Synthea patients 26–35; run
+  `results/plan-extract_deepseek-flash_1213-022932_sheets6-15`, $0.0142):** 10/10 pass every gate, all medicine fields
+  right; 3 everyday names missing (the model left them out). Code fix, same prompt: look the name up on the paper
+  ("blood pressure pill: lowers ..."), with PDF ligatures normalised ("ﬂuid"). Re-scored from cache: 15/15 sheets,
+  every field, everyday names 83/83 (`..._1213-023034_sheets1-5`, `..._sheets6-15`).

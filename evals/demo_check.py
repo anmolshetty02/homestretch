@@ -8,12 +8,14 @@ Exits non-zero if any scene would not show what the script says. It does not ope
 "before you present" list covers that.
 """
 import argparse
+import os
 import re
 import shutil
 import sys
 import uuid
 
-from app import tools
+os.environ.setdefault("HS_REAL_DATES", "1")  # same calendar as the live app (app/tools.py _to_real_dates)
+from app import tools  # noqa: E402
 from app.graph import run_turn
 from evals.run import ROOT
 

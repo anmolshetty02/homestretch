@@ -21,5 +21,18 @@ for bad in ("../p001", "synthea/../p001", "s02", 7):
 assert t.search_drug_label("Can she take Zorvexa with her pills?")["references"] == []
 refs = t.search_drug_label("Does the water pill make her lose potassium?")["references"]
 assert len(refs) == t.TOP_K and refs[0]["drug"] == "furosemide", refs[0]
+# a phone photo saved sideways with an EXIF rotate flag, and one turned with no flag: both read like the upright label
+import tempfile  # noqa: E402
+from PIL import Image  # noqa: E402
+label = t.ROOT / "fixtures/labels/label-01_clean.png"
+upright = t.ocr_label(label)
+assert "Metoprolol" in upright, upright
+with Image.open(label) as im, tempfile.TemporaryDirectory() as d:
+    exif = Image.Exif()
+    exif[0x0112] = 6  # orientation: rotate 90 to view
+    im.convert("RGB").rotate(90, expand=True).save(f"{d}/flag.jpg", exif=exif, quality=95)
+    im.rotate(90, expand=True).save(f"{d}/noflag.png")
+    for f in ("flag.jpg", "noflag.png"):
+        assert "Metoprolol" in t.ocr_label(f"{d}/{f}"), (f, t.ocr_label(f"{d}/{f}"))
 assert {s["name"] for s in c.list_tools()} == set(t.FUNCTIONS)
 print("tools self-check ok")
