@@ -8,8 +8,9 @@ from streamlit.testing.v1 import AppTest
 
 src = ast.parse((Path(__file__).parent / "ui.py").read_text())                  # the text helpers alone, without running the app
 ns = {"re": __import__("re"), "tools": __import__("app.tools").tools}
-exec(compile(ast.Module([n for n in src.body if getattr(n, "name", None) in ("cite", "safe", "plain", "unique_flags", "best_lines")
-                         or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) in ("TAG", "SUP"))], []), "ui", "exec"), ns)
+exec(compile(ast.Module([n for n in src.body if getattr(n, "name", None) in ("safe", "plain", "unique_flags")], []), "ui", "exec"), ns)
+from app import sources  # noqa: E402  cite, best_lines, TAG, SUP moved here (shared with the website)
+ns.update(cite=sources.cite, best_lines=sources.best_lines, TAG=sources.TAG, SUP=sources.SUP)
 body, notes = ns["cite"]("May be needed [ref-1][ref-2]. Still there [flag-1][stopped-1].")
 assert body == "May be needed¹ ². Still there³ ⁴." and notes["flag-1"] == (3, [("flag-1", "Still there.")]), (body, notes)
 assert ns["cite"]("Ask:\n- [flag-1] The old bottle is here. Say: ok.")[0] == "Ask:\n- The old bottle is here¹. Say: ok.", \

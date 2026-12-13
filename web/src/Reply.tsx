@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { AlertTriangle, CloudOff, Hourglass, Phone, PhoneCall, Siren, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { api, type Problem, type Reply } from './api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AlertTriangle, BookOpen, CloudOff, ExternalLink, FileText, Hourglass, Phone, PhoneCall, Siren, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { api, type Citation, type Problem, type Reply } from './api'
 import { ListenButton } from './voice'
 
 /** Model text as React text nodes: paragraphs, lists and **bold** only. Never HTML, so nothing in a reply can run. */
@@ -31,6 +31,25 @@ export function RichText({ text }: { text: string }) {
     blocks.push(<p key={i}>{inline(para.join(' '))}</p>)
   }
   return <div className="rich">{blocks}</div>
+}
+
+const typedOnce = new Set<string>()  // replies already typed out: switching tabs shows them whole, not again
+
+/** Types out a reply that has already passed every check (the API answers once, at the end), so nothing unchecked
+ *  ever shows. About 2 seconds whatever the length; whole at once with reduced motion. */
+function useTyped(id: string, text: string): [string, boolean] {
+  const still = typedOnce.has(id) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const words = text.split(/(\s+)/)
+  const [n, setN] = useState(still ? words.length : 0)
+  useEffect(() => {
+    if (n >= words.length) { typedOnce.add(id); return }
+    const step = Math.max(2, Math.ceil(words.length / 60))
+    const t = window.setTimeout(() => setN((k) => Math.min(words.length, k + step)), 32)
+    return () => window.clearTimeout(t)
+  }, [n, words.length, id])
+  let shown = words.slice(0, n).join('')
+  if ((shown.match(/\*\*/g) || []).length % 2) shown += '**'  // close a bold word cut in half
+  return [shown, n >= words.length]
 }
 
 /** A pharmacy auxiliary sticker: the colored warning labels pharmacists put on bottles. */
@@ -75,6 +94,51 @@ function Rate({ session, id }: { session: string; id: string }) {
   )
 }
 
+/** The discharge plan as the caregiver got it, with the lines this answer used highlighted where they sit. */
+function PlanSheet({ c, onClose }: { c: Citation; onClose: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet plan-sheet" role="dialog" aria-modal="true" aria-label={c.title} onClick={(e) => e.stopPropagation()}>
+        <header><h2>{c.title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
+        <p className="muted">Highlighted: the lines this answer used.</p>
+        {c.plan?.map((sec) => (
+          <section key={sec.title}>
+            <h3>{sec.title}</h3>
+            <ul>{sec.lines.map((l, k) => <li key={k} className={l.cited ? 'cited' : undefined}>{l.cited ? <mark>{l.text}</mark> : l.text}</li>)}</ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Where this comes from: one numbered entry per source, each with the exact lines the answer rests on. */
+function Sources({ citations }: { citations: Citation[] }) {
+  const [plan, setPlan] = useState<Citation | null>(null)
+  if (!citations.length) return null
+  return (
+    <details className="where">
+      <summary><BookOpen size={16} aria-hidden /> Where this comes from ({citations.length})</summary>
+      <ol>
+        {citations.map((c) => (
+          <li key={c.n} value={c.n}>
+            <strong>{c.title}</strong>
+            <ul>{c.lines.map((l, k) => <li key={k}>{l.section && <b>{l.section}: </b>}{l.text}</li>)}</ul>
+            {c.plan && <button type="button" className="link-btn" onClick={() => setPlan(c)}><FileText size={16} aria-hidden /> Open the discharge plan</button>}
+            {c.link && <a className="link-btn" href={c.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden /> Read the full label on DailyMed</a>}
+          </li>
+        ))}
+      </ol>
+      {plan && <PlanSheet c={plan} onClose={() => setPlan(null)} />}
+    </details>
+  )
+}
+
 export function Emergency({ text }: { text: string }) {
   return (
     <div className="emergency" role="alert">
@@ -113,6 +177,11 @@ export function ReplyCard({ reply, session, them, showProblems = false }:
       </div>
     )
   }
+  return <TypedReply reply={reply} session={session} showProblems={showProblems} />
+}
+
+function TypedReply({ reply, session, showProblems }: { reply: Extract<Reply, { kind: 'reply' }>; session: string; showProblems: boolean }) {
+  const [shown, done] = useTyped(reply.id, reply.text)
   const urgent = reply.tier === 1 || reply.tier === 2
   return (
     <div className={`reply ${urgent ? `reply-urgent reply-tier-${reply.tier}` : ''}`}>
@@ -122,14 +191,16 @@ export function ReplyCard({ reply, session, them, showProblems = false }:
         </div>
       )}
       {showProblems && reply.problems.length > 0 && <ProblemList problems={reply.problems} />}
-      <RichText text={reply.text} />
-      <div className="reply-foot">
-        {reply.sources.length > 0 && <span className="sources">Sources: {reply.sources.join(', ')}</span>}
+      <p className="sr-only">{reply.text}</p>
+      <div aria-hidden><RichText text={shown} /></div>
+      {done && <div className="reply-foot">
+        {!reply.citations && reply.sources.length > 0 && <span className="sources">Sources: {reply.sources.join(', ')}</span>}
         <span className="reply-tools">
           <ListenButton text={reply.text} />
           <Rate session={session} id={reply.id} />
         </span>
-      </div>
+      </div>}
+      {done && reply.citations && <Sources citations={reply.citations} />}
     </div>
   )
 }

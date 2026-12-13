@@ -244,3 +244,6 @@ utc_time,run,model_key,model,calls,cached_calls,input_hit,input_miss,output,reas
 2026-12-13 07:13,plan-extract_deepseek-flash_1213-0212,deepseek-flash,deepseek-flash,5,0,3072,4513,5702,0,,0.0082
 2026-12-13 07:19,plan-extract_deepseek-flash_1213-0219,deepseek-flash,deepseek-flash,5,5,0,0,0,0,,0.0000
 2026-12-13 07:19,plan-extract_deepseek-flash_1213-021953,deepseek-flash,deepseek-flash,5,5,0,0,0,0,,0.0000
+2026-12-13 07:30,plan-extract_deepseek-flash_1213-022932_sheets6-15,deepseek-flash,deepseek-flash,10,0,7680,6987,10025,0,,0.0142
+2026-12-13 07:30,plan-extract_deepseek-flash_1213-023034_sheets1-5,deepseek-flash,deepseek-flash,5,5,0,0,0,0,,0.0000
+2026-12-13 07:30,plan-extract_deepseek-flash_1213-023034_sheets6-15,deepseek-flash,deepseek-flash,10,10,0,0,0,0,,0.0000

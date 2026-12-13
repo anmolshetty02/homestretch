@@ -139,8 +139,16 @@ for bad in ("uploads/../p001", "uploads/up-xyz", "uploads/up-0123456789ab/../../
         pass
 # a contact id used in place of the number gets the plan's number, never a hole ("her pharmacy is.")
 _c = [{"id": "contact-2", "phone": "617-555-0123"}]
-assert core.cite(core.with_numbers("For dose questions, her pharmacy is [contact-2].", _c))[0] == "For dose questions, her pharmacy is 617-555-0123."
-assert core.cite(core.with_numbers("Call 617-555-0123 [contact-2].", _c))[0] == "Call 617-555-0123."
+assert core.with_numbers("For dose questions, her pharmacy is [contact-2].", _c) == "For dose questions, her pharmacy is 617-555-0123 [contact-2]."
+assert core.with_numbers("Call 617-555-0123 [contact-2].", _c) == "Call 617-555-0123 [contact-2]."
+# numbered sources: one number per document, the exact plan line, and the whole plan with the cited line marked
+_fx = core.load_patient("testers/t05")
+_sid = core.start(patient="testers/t05")["session"]
+_out = {"final": {"flags": []}, "references": []}
+_body, _cites = core.cited(_sid, "Her plan says not to take Aleve [avoid-1]. Call the clinic [contact-1].", _out, _fx)
+assert _body == "Her plan says not to take Aleve¹. Call the clinic¹." and len(_cites) == 1, (_body, _cites)
+assert _cites[0]["kind"] == "plan" and "naproxen (Aleve)" in _cites[0]["lines"][0]["text"], _cites[0]["lines"]
+assert sum(l["cited"] for sec in _cites[0]["plan"] for l in sec["lines"]) == 2, "both cited lines marked in the plan"
 # pronouns come from the file, "they" when it has none; dates follow the real calendar
 from datetime import datetime as _dt  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402

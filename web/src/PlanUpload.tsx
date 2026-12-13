@@ -11,15 +11,21 @@ export function UploadPaper({ disabled, onRead }: { disabled: boolean; onRead: (
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const send = async (list: FileList | null) => {
-    const files = Array.from(list ?? []).filter((f) => /^(application\/pdf|image\/(png|jpe?g))$/.test(f.type))
-    if (!files.length) { setError('Choose a PDF, or JPG or PNG photos of the pages.'); return }
+    // by type or by name: some browsers give no type; the server checks the file's first bytes either way
+    const all = Array.from(list ?? [])
+    const files = all.filter((f) => /^(application\/pdf|image\/(png|jpe?g))$/.test(f.type) || /\.(pdf|png|jpe?g)$/i.test(f.name))
+    if (!files.length) {
+      setError(all.some((f) => /\.zip$/i.test(f.name)) ? 'That is the zipped packet: double-click it to unzip, then choose discharge-sheet.pdf inside.'
+        : 'Choose a PDF, or JPG or PNG photos of the pages.')
+      return
+    }
     if (files.length > 5) { setError('Up to 5 pages at a time.'); return }
     setBusy(true); setError('')
     try { onRead(await api.plan(files)) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <section className="paper" aria-labelledby="paper-title">
-      <input ref={input} type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden
+      <input ref={input} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden
         onChange={(e) => { send(e.target.files); e.target.value = '' }} />
       <FileText size={30} aria-hidden className="upload-icon" />
       <div>

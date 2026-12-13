@@ -5,6 +5,12 @@ const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 export type Tone = 'stop' | 'caution' | 'info' | 'ok'
 export type Problem = { label: string; title: string; tone: Tone; detail: string; photo?: number | null }
+/** One numbered source of a reply and the exact lines it rests on; the plan source carries the whole plan, cited lines marked. */
+export type Citation = {
+  n: number; kind: 'plan' | 'bottle' | 'label' | 'name'; title: string
+  lines: { section: string; text: string }[]; link?: string
+  plan?: { title: string; lines: { text: string; cited: boolean }[] }[]
+}
 
 export type Reply =
   | {
@@ -13,6 +19,7 @@ export type Reply =
       tier: number | null
       text: string
       sources: string[]
+      citations?: Citation[]
       problems: Problem[]
       matches: string[]
       by: string

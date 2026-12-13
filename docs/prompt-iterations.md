@@ -678,3 +678,8 @@ The eval harness now targets the MVP, so these prompts no longer render or score
 - **Code fix, same prompt (run `results/plan-extract_deepseek-flash_1213-021953`):** the model put the paper's
   "water pill: removes extra fluid ..." into `purpose` for 6 of Pat's 7 medicines, so the everyday name was lost.
   `build_plan` now splits a short "name:" prefix off `purpose` (still the paper's own words). Everyday names 33/33.
+- **Unseen sheets (T6–T15, made after v1 was written from Synthea patients 26–35; run
+  `results/plan-extract_deepseek-flash_1213-022932_sheets6-15`, $0.0142):** 10/10 pass every gate, all medicine fields
+  right; 3 everyday names missing (the model left them out). Code fix, same prompt: look the name up on the paper
+  ("blood pressure pill: lowers ..."), with PDF ligatures normalised ("ﬂuid"). Re-scored from cache: 15/15 sheets,
+  every field, everyday names 83/83 (`..._1213-023034_sheets1-5`, `..._sheets6-15`).

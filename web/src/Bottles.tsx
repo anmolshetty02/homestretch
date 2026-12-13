@@ -55,7 +55,7 @@ export function BottlesPage({ session, plan, limit, result, checked, onResult, o
   const all = picked.size > 0 && picked.size >= most
   const addFiles = (list: FileList | null) => {
     if (!list) return
-    setFiles((f) => [...f, ...Array.from(list).filter((x) => /^image\/(png|jpe?g)$/.test(x.type))])
+    setFiles((f) => [...f, ...Array.from(list).filter((x) => /^image\/(png|jpe?g)$/.test(x.type) || /\.(png|jpe?g)$/i.test(x.name))])
   }
 
   const check = async () => {
@@ -148,7 +148,7 @@ export function BottlesPage({ session, plan, limit, result, checked, onResult, o
         sub={`Take a photo of every medicine bottle at home. HomeStretch reads each label and compares it with ${her} discharge list, so nothing stopped, doubled or missing slips through.`} />
 
       <div className="upload" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files) }}>
-        <input ref={input} type="file" accept="image/png,image/jpeg" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
+        <input ref={input} type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
         <Camera size={30} aria-hidden className="upload-icon" />
         <div>
           <strong>Add label photos</strong>

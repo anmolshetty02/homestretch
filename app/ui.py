@@ -226,45 +226,8 @@ def safe(text):
     return re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
 
 
-TAG = re.compile(r"\[([a-z]+-\d+)\]")
-SUP = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
-
-
-def cite(text, doc=lambda i: i):
-    """[ref-1][stopped-1] -> (text with superscript numbers, {document: (number, [(id, the sentence that cited it)])}).
-    One number per source document (doc maps an id to it): raw tags repeated six times in a row read as clutter
-    (persona tests, 2026-12-10), and eight numbers for one discharge plan did too (2026-12-12)."""
-    text = re.sub(r"(\[[a-z]+-\d+\])\s+and\s+(?=\[[a-z]+-\d+\])", r"\1", text)  # "[flag-1] and [flag-2]" is one tag
-    # "- [flag-1] The old bottle is here." -> "- The old bottle is here [flag-1]." so the number is not lost on the marker
-    text = re.sub(r"(?m)^(\s*(?:\d+\.|[-*])\s+)((?:\[[a-z]+-\d+\])+)\s*([^\n]*?)(?=[.!?;:](?:\s|$))", r"\1\3\2", text)
-    notes, num = {}, {}
-    for sentence in re.split(r"(?<=[.!?])\s+", text):
-        for i in dict.fromkeys(TAG.findall(sentence)):
-            d = doc(i)
-            notes.setdefault(d, (len(notes) + 1, []))[1].append((i, re.sub(r"\s*\[[a-z]+-\d+\]", "", sentence)))
-            num[i] = notes[d][0]
-    def mark(m):
-        if re.search(r"(?:^|\n)\s*(?:\d+\.|[-*])$", text[:m.start()]):  # leads a list item: no number on the marker
-            return ""
-        return " ".join(str(k).translate(SUP) for k in sorted({num[i] for i in TAG.findall(m.group())}))
-    body = re.sub(r"\s*(?:\[[a-z]+-\d+\])+", mark, text)
-    body = re.sub(r"(\s+and)+(?=[.,])", "", body)  # "bottle check and bottle check" leaves a dangling "and"
-    return body, notes
-
-
-DAILYMED = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid="
-SET_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-SECTION = {"medications": "medicines", "stopped_medications": "stopped medicines", "instructions": "at home",
-           "warning_signs": "warning signs", "appointments": "appointments", "contacts": "phone numbers"}
-
-
-def best_lines(passage, said):
-    """The label sentence that shares the most words with the reply's sentence: the exact line it rests on."""
-    words = set(re.findall(r"[a-z]{4,}", tools.expand(said).lower()))  # caregiver words + label terms (hypokalemia)
-    sents = [x for x in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", passage)) if x]
-    score = {k: len(words & set(re.findall(r"[a-z]{4,}", x.lower()))) for k, x in enumerate(sents)}
-    # ponytail: word overlap, not meaning; a reranker per sentence if quotes miss. The full section is one link away.
-    return sents[max(score, key=score.get)][:400] if sents else ""
+from app import sources  # noqa: E402  numbered sources and exact lines, shared with the website (api/core.py)
+from app.sources import DAILYMED, SECTION, SET_ID, best_lines, cite  # noqa: E402,F401
 
 
 def _lower1(text):
@@ -272,50 +235,21 @@ def _lower1(text):
 
 
 def plan_line(it):
-    return re.sub(r"\s*\(\b[a-z]+-\d+\b\)", "", _plan_line(it))  # "replaced by metoprolol succinate (med-2)"
-
-
-def _plan_line(it):
-    if "sign" in it:
-        return f"{it['sign']}. {it['action']}"
-    if "dose" in it:
-        return f"{it['name']} {it['dose']}, {it['when']}. {it.get('status', '').capitalize()}"
-    if "phone" in it:
-        return f"{it['name']}: {it['phone']}, {it.get('hours', '')}"
-    if "with" in it:
-        return f"{it['with']}, {_lower1(tools.relative_day(it['when'], FIXTURE['today']))}, {it['where']}"
-    return it.get("text") or f"{it.get('name', '')}: {it.get('note', '')}"
+    return sources.plan_line(it, FIXTURE["today"])
 
 
 def _ref(i, out):
-    kind, n = i.rsplit("-", 1)
-    refs = out.get("references") or []
-    return refs[int(n) - 1] if kind in ("ref", "name") and 0 < int(n) <= len(refs) else None
+    return sources.ref_of(i, out.get("references") or [])
 
 
 def doc_of(i, out):
-    """The document a cited id comes from: one label, the name check, the bottle check, or the discharge plan."""
-    r = _ref(i, out)
-    if r:
-        return "name" if r.get("kind") == "name" else f"label:{r['drug']}"
-    return "bottle" if i.startswith("flag-") else "plan"
+    return sources.doc_of(i, out.get("references") or [])
 
 
 def source_line(i, said, out):
     """(section, exact line) for one cited id, from the passages the answer actually saw."""
-    r = _ref(i, out)
-    if r:
-        return ("", r["text"]) if r.get("kind") == "name" else \
-            (r["section"].replace("_", " ").capitalize(), best_lines(r["text"], said))
-    if i.startswith("flag-"):
-        diff = (tools.get_session_memory(ss.session_id).get("cabinet_diff") or []) + FIXTURE["cabinet_diff"]
-        f = next((x for x in diff if isinstance(x, dict) and x.get("id") == i), {})
-        return "", f.get("summary") or f.get("detail") or ""
-    for section, items in PLAN.items():
-        for it in items:
-            if it.get("id") == i:
-                return SECTION.get(section, section).capitalize(), plan_line(it)
-    return "", ""
+    diff = (tools.get_session_memory(ss.session_id).get("cabinet_diff") or []) + FIXTURE["cabinet_diff"]
+    return sources.source_line(i, said, out.get("references") or [], PLAN, diff, FIXTURE["today"])
 
 
 @st.dialog("Discharge plan", width="large")

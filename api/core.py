@@ -51,7 +51,6 @@ STICKERS = {  # cabinet-check labels in the caregiver's words (same wording as a
     "pharmacist_check": ("Ask the pharmacist", "caution"),
     "ok": ("Matches the plan", "ok"),
 }
-SOURCE = {"ref": "Drug label (FDA)", "name": "Drug name check", "flag": "Your bottle photos"}  # other ids: the plan
 
 SESSIONS = {}  # session id -> {"patient", "tester", "turns", "replies"}; in memory, like Streamlit's session state
 _sessions_lock = threading.Lock()
@@ -83,14 +82,6 @@ def safe(text):
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
     text = re.sub(r"(?m)^\s*\[[^\]]+\]:\s*\S+.*$", "", text)
     return re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-
-
-def cite(text):
-    kinds = dict.fromkeys(SOURCE.get(k, "Discharge plan") for k in re.findall(r"\[([a-z]+)-\d+\]", text))
-    text = re.sub(r"(\[[a-z]+-\d+\])\s+and\s+(?=\[[a-z]+-\d+\])", r"\1", text)
-    body = re.sub(r"\s*(?:\[[a-z]+-\d+\])+", "", text)
-    body = re.sub(r"(\s+and)+(?=[.,])", "", body)
-    return body, list(kinds)
 
 
 def plain(detail):
@@ -211,17 +202,48 @@ def with_numbers(text, contacts):
                   else f"{phones[m.group(1)]} {m.group()}", text)
 
 
+def cited(sid, text, out, fx):
+    """Reply text with one superscript number per source, and per source the exact lines it rests on (the same code
+    as the Streamlit app, app/sources.py). The plan source carries the whole plan with the cited lines marked."""
+    from app import sources
+    refs, plan, today = out.get("references") or [], fx["care_plan"], fx["today"]
+    diff = (tools.get_session_memory(sid).get("cabinet_diff") or []) + (out["final"].get("flags") or [])
+    her = fx["patient_profile"].get("pronouns", "they/them/their").split("/")[2]
+    body, notes = sources.cite(text, lambda i: sources.doc_of(i, refs))
+    titles = {"plan": f"{her.capitalize()} discharge plan", "bottle": "Your bottle check", "name": "Drug name check (RxNorm)"}
+    out_list = []
+    for d, (n, said) in notes.items():
+        ids = {i for i, _ in said}
+        lines = {}  # the same label sentence often sits in two sections: one line, both section names
+        for sec, line in (sources.source_line(i, s, refs, plan, diff, today) for i, s in said):
+            if line and sec not in lines.setdefault(line, []):
+                lines[line].append(sec)
+        item = {"n": n, "kind": d.split(":")[0], "title": titles.get(d) or f"FDA drug label: {d.split(':', 1)[1]}",
+                "lines": [{"section": ", ".join(x for x in secs if x), "text": safe(line)} for line, secs in lines.items()]}
+        if d == "plan":
+            item["plan"] = [{"title": sources.SECTION.get(sec, sec).capitalize(),
+                             "lines": [{"text": sources.plan_line(it, today), "cited": it.get("id") in ids} for it in items]}
+                            for sec, items in plan.items() if items]
+        elif d.startswith("label:"):
+            r = next((sources.ref_of(i, refs) for i in ids if sources.ref_of(i, refs)), {}) or {}
+            if sources.SET_ID.fullmatch(str(r.get("set_id", ""))):
+                item["link"] = sources.DAILYMED + r["set_id"]
+        out_list.append(item)
+    return body, out_list
+
+
 def reply_view(sid, out):
     f = out["final"]
     tier = f.get("red_flag_tier")
-    contacts = load_patient(SESSIONS[sid]["patient"])["care_plan"]["contacts"]
-    text, sources = cite(with_numbers(safe(f.get("reply") or ""), contacts))
+    fx = load_patient(SESSIONS[sid]["patient"])
+    text, citations = cited(sid, with_numbers(safe(f.get("reply") or ""), fx["care_plan"]["contacts"]), out, fx)
+    sources = [c["title"] for c in citations]
     if tier == 3:
         text = re.sub(r"^\W*call 911 now[.!]?\s*", "", text, flags=re.I)
     flags = unique_flags([x for x in f.get("flags") or [] if isinstance(x, dict)])
     rid = hashlib.md5((sid + (f.get("reply") or "") + str(time.time())).encode()).hexdigest()[:10]
     SESSIONS[sid]["replies"][rid] = {"tier": tier, "by": f.get("by"), "reply": f.get("reply")}
-    return {"kind": "reply", "id": rid, "tier": tier, "text": text.strip(), "sources": sources,
+    return {"kind": "reply", "id": rid, "tier": tier, "text": text.strip(), "sources": sources, "citations": citations,
             "problems": [flag_view(x) for x in flags if x.get("label") != "ok"],
             "matches": [plain(x.get("detail")) for x in flags if x.get("label") == "ok"],
             "cabinet": [v for v in map(flag_view, flags) if v["photo"]],  # one sticker per checked photo

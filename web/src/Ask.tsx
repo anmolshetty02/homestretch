@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowUp, Loader2 } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import type { Plan, Reply } from './api'
 import { ReplyCard } from './Reply'
 import { MicButton } from './voice'
+import { Working } from './Working'
 
 export type Turn = { role: 'user'; text: string } | { role: 'assistant'; reply: Reply }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -59,7 +60,8 @@ export function AskPage({ plan, session, thread, limit, onAsk }: {
         )}
         {busy && (
           <div className="bubble-bot">
-            <div className="thinking"><Loader2 size={18} className="spin" aria-hidden /> Checking {her} plan and the drug labels…</div>
+            <div className="thinking"><Working every={4000} steps={['Reading your question', `Checking ${her} plan and the drug labels`,
+              'Checking the answer is safe to show']} /></div>
           </div>
         )}
         {!busy && starters.some((s) => !thread.some((t) => t.role === 'user' && t.text === s)) && (

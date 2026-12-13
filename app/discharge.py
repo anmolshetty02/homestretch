@@ -6,6 +6,7 @@ with no call-911 sign is refused. The caregiver then checks every line on a revi
 """
 import json
 import re
+import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -83,6 +84,7 @@ def _dated(when, today):
 def build_plan(raw, text, today=None):
     """Checks the model's copy against the paper. Returns (fixture, notes); raises PlanError if it can't be a plan."""
     today = today or datetime.now(ZoneInfo("America/New_York")).date()
+    text = unicodedata.normalize("NFKC", text)  # PDF ligatures: "ﬂuid" -> "fluid"
     raw = raw if isinstance(raw, dict) else {}
     paper = set(_words(text))
     digits = re.sub(r"\D", "", text)
@@ -100,6 +102,9 @@ def build_plan(raw, text, today=None):
         head, sep, rest = purpose.partition(":")
         if not plain and sep and 0 < len(head.split()) <= 4:  # the paper's "water pill: removes extra fluid ..." in one field
             plain, purpose = head.strip(), rest.strip()
+        if not plain and purpose:  # left out by the model but printed on the paper: "blood pressure pill: lowers ..."
+            found = re.search(r"([A-Za-z][A-Za-z ]{2,30}):\s*" + re.escape(purpose[:25]), text)
+            plain = found.group(1).strip() if found else None
         meds.append({"id": f"med-{len(meds) + 1}", "name": name, "plain_name": plain or name,
                      "brands": [str(b) for b in m.get("brands") or [] if _on_paper(b, paper, 1.0)],
                      "dose": dose, "when": str(m.get("when") or "as the paper says"), "status": status,
@@ -209,6 +214,9 @@ def _demo():
     merged = {**raw, "medications": [{**m, "plain_name": None, "purpose": f"{m['plain_name']}: {m['purpose']}"}
                                       for m in raw["medications"]]}
     fx2, _ = build_plan(merged, text, day)
+    unnamed = {**raw, "medications": [{**m, "plain_name": None} for m in raw["medications"]]}
+    fx3, _ = build_plan(unnamed, text, day)
+    assert [m["plain_name"] for m in fx3["care_plan"]["medications"]] == [m["plain_name"] for m in truth["medications"]]
     assert [m["plain_name"] for m in fx2["care_plan"]["medications"]] == [m["plain_name"] for m in truth["medications"]]
     bad = json.loads(json.dumps(raw))
     bad["contacts"][0]["phone"] = "617-555-9999"                                   # a number not on the paper

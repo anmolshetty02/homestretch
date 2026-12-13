@@ -69,15 +69,17 @@ def score(fx, truth):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="mock")
+    ap.add_argument("--sheets", default="1-5", help="tester packet numbers, e.g. 1-5 (tuned on) or 6-15 (unseen)")
     args = ap.parse_args()
     load_env()
     entry, provider = get_entry(args.model), get_provider(args.model)
-    run_dir = ROOT / "results" / f"plan-extract_{args.model}_{dt.datetime.now():%m%d-%H%M%S}"
+    run_dir = ROOT / "results" / f"plan-extract_{args.model}_{dt.datetime.now():%m%d-%H%M%S}_sheets{args.sheets}"
     run_dir.mkdir(parents=True)
     records = []
-    for n in range(1, 6):
+    lo, _, hi = args.sheets.partition("-")
+    for n in range(int(lo), int(hi or lo) + 1):
         text = discharge.sheet_text([SHEETS / f"T{n}" / "discharge-sheet.pdf"])
-        truth = json.loads((ROOT / "fixtures" / "testers" / f"t0{n}.json").read_text())
+        truth = json.loads((ROOT / "fixtures" / "testers" / f"t{n:02d}.json").read_text())
         raw, latency, usage, cached = cached_call(provider, entry, discharge.messages(text), 0, 0)
         reply, err = parse_reply(raw)
         rec = {"sheet": f"T{n}", "reply": reply, "parse_error": err, "latency_s": round(latency, 3), "usage": usage,
@@ -96,7 +98,7 @@ def main():
               f"avoid={rec.get('avoid_ok')} day={rec.get('day_ok')} appt={rec.get('appointments')} notes={rec.get('notes')}")
     with open(run_dir / "records.jsonl", "w") as f:
         f.writelines(json.dumps(r, default=str) + "\n" for r in records)
-    summary = {"model": args.model, "prompt": discharge.PROMPT, "sheets": len(records),
+    summary = {"model": args.model, "prompt": discharge.PROMPT, "sheet_range": args.sheets, "sheets": len(records),
                "passed": sum(r["pass"] for r in records)}
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     if args.model != "mock":
