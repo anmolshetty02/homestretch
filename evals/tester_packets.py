@@ -49,7 +49,7 @@ padding:4px 6px;vertical-align:top;text-align:left}} small{{color:#444}} .note{{
 <h2>Appointments</h2><ul>{appts}</ul><h2>Phone numbers</h2><ul>{contacts}</ul></body></html>"""
 
 
-APP = "https://homestretch-sriya.streamlit.app"  # the live website (also on the pitch deck); change here if it moves
+APP = "https://hsdemo.streamlit.app"  # the live website; change here if it moves
 
 
 def start_here(fx, n, photos):
