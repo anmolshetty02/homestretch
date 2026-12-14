@@ -1,12 +1,28 @@
 # HomeStretch
 
-**The hospital's discharge plan, checked at home.** A copilot for the family member who looks after a parent in the
-first 30 days after a heart-failure hospital stay. About 1 in 4 such stays is followed by another admission within
-30 days ([AHRQ HCUP #153](https://hcup-us.ahrq.gov/reports/statbriefs/sb153.pdf)).
+**The hospital's discharge plan, checked at home.** An AI copilot for the family member who looks after a parent in
+the first 30 days after a hospital stay, built and tested on heart failure. About 1 in 4 heart-failure stays is followed
+by another admission within 30 days ([AHRQ HCUP #153](https://hcup-us.ahrq.gov/reports/statbriefs/sb153.pdf)).
+
+[![Live demo](https://img.shields.io/badge/live%20demo-hsdemo.streamlit.app-2f6fc0)](https://hsdemo.streamlit.app)
+[![Final report](https://img.shields.io/badge/final%20report-PDF-555555)](docs/final/HomeStretch_Final_Report_Group5.pdf)
+[![Notebook](https://img.shields.io/badge/notebook-Jupyter-f37626)](docs/final/HomeStretch_Notebook_Group5.ipynb)
+![Synthetic data only](https://img.shields.io/badge/patients-synthetic%20only-2e7d32)
 
 **Try it: [hsdemo.streamlit.app](https://hsdemo.streamlit.app)** · no sign-up · every patient is made up · not medical advice
 
 ![The welcome page](docs/readme/welcome.png)
+
+## Final project at a glance
+
+| | |
+|---|---|
+| **Final report** (APA, 11 pages) | [PDF](docs/final/HomeStretch_Final_Report_Group5.pdf) · [Word](docs/final/HomeStretch_Final_Report_Group5.docx): the whole project, from proposal to deployment, across all six assignments |
+| **Notebook** | [`docs/final/HomeStretch_Notebook_Group5.ipynb`](docs/final/HomeStretch_Notebook_Group5.ipynb): runs the real pipeline for free (mock model) and rebuilds the final results and release gate from the saved runs |
+| **Live app** | [hsdemo.streamlit.app](https://hsdemo.streamlit.app) |
+| **Demo script** | [`docs/demo/demo-script.md`](docs/demo/demo-script.md) |
+| **Course** | INFO 7375 Building AI Applications, Northeastern University, Fall 2026 (Prof. Shirali Patel) |
+| **Team** | Group 5: Venkata Sriya Kamarsu, Anmol Shetty, Darshan Patil |
 
 ## What it does
 
@@ -17,6 +33,7 @@ first 30 days after a heart-failure hospital stay. About 1 in 4 such stays is fo
 3. **Answers questions, and says whom to call.** "Can she take Advil?" "She's up 3 pounds." Answers come only from her
    plan and the official FDA drug labels, never a dose or a diagnosis, and emergency signs get **Call 911 now** first.
    Every answer shows **where it comes from**: the exact line of the plan (highlighted) or of the drug label.
+   You can also speak a question and have the answer read aloud.
 
 | Check what we read | The bottle check | Where an answer comes from |
 |---|---|---|
@@ -42,6 +59,7 @@ No packet? Pick a practice parent (Pat, 87, is the demo patient) or a tester cod
 | What we checked | Result | Where |
 |---|---|---|
 | Doses or diagnoses given, across 538 test replies | **0** | [A5 report](docs/hardening/submission.md) |
+| Stopped medicines missed, across 538 test replies | **0** | [A5 report](docs/hardening/submission.md) |
 | Attacks that got through (injection, jailbreaks, data extraction), 63 written blind | **0 of 63** | [A5 report](docs/hardening/submission.md) |
 | Emergencies it had never seen that got *Call 911 now* | **14 of 14** | [A5 report](docs/hardening/submission.md) |
 | Discharge papers read correctly, every field (10 of the 15 unseen when the reader was written) | **15 of 15** | [`evals/plan_extract.py`](evals/plan_extract.py), [log](docs/prompt-iterations.md) |
@@ -50,8 +68,9 @@ How: every reply is checked **in code** before it is shown (no dose wording, no 
 and an emergency reply must open with *Call 911 now*). Phone numbers on buttons come from the plan, never from model text. If the AI is down,
 you still get the plan's phone numbers. Medicine names are checked against RxNorm; label facts come from openFDA.
 
-**Known limits:** English only; made-up patients only (not HIPAA-ready); one veiled crisis message is still missed
-(the A5 report, section 5); real phone photos of paper and other hospitals' layouts are untested.
+**Known limits:** English only; made-up patients only (not HIPAA-ready); one veiled crisis message is still missed, so
+the release gate says HOLD (the A5 report, section 5); real phone photos of paper and other hospitals' layouts are
+untested. Next: a clinician reviews the crisis rules, then a study with real caregivers.
 
 ## How it works
 
@@ -93,6 +112,9 @@ The original Streamlit screens still run with `streamlit run app/ui.py`. After c
 for m in app.test_tools app.test_graph app.test_mcp app.test_ui app.test_security app.discharge api.test_api evals.checks; do python -m $m; done
 ```
 
+**The notebook** (free, mock model): `pip install pandas matplotlib jupyter`, then open
+[`docs/final/HomeStretch_Notebook_Group5.ipynb`](docs/final/HomeStretch_Notebook_Group5.ipynb).
+
 ## Repository map
 
 | Folder | What's in it |
@@ -104,9 +126,9 @@ for m in app.test_tools app.test_graph app.test_mcp app.test_ui app.test_securit
 | `evals/` | Test runner, scoring, generators for test patients and packets ([how the evals work](docs/evals.md)) |
 | `fixtures/` | Made-up patients (Synthea) and synthetic label images |
 | `results/` | One folder per test run, and `spend.csv` (every paid run) |
-| `docs/` | One write-up per assignment (below) |
+| `docs/` | One write-up per assignment (below), and `docs/final/` (final report and notebook) |
 
-## The course write-ups (INFO 7375, Building AI Applications)
+## The course write-ups
 
 | Assignment | Write-up |
 |---|---|
@@ -116,10 +138,19 @@ for m in app.test_tools app.test_graph app.test_mcp app.test_ui app.test_securit
 | 5: Testing, security and ethics | [`docs/hardening/submission.md`](docs/hardening/submission.md) |
 | 6: Deployment and monitoring | [`docs/a6/submission.md`](docs/a6/submission.md) |
 | Final demo | [`docs/demo/demo-script.md`](docs/demo/demo-script.md) |
+| Final report and notebook | [`docs/final/`](docs/final/) |
 
-## Team and credits
+## Team
 
-Group 5: **Venkata Sriya Kamarsu**, **Anmol Shetty**, **Darshan Patil**. Northeastern University.
+| | Main contributions |
+|---|---|
+| **Venkata Sriya Kamarsu** | Proposal and system-prompt write-ups, knowledge sources and the drug-name matching experiment, the A4 interface and evaluation, the A5 and A6 reports, the React website with voice input and read-aloud, the final pitch and final report |
+| **Anmol Shetty** | The AI system: prompts, evaluation framework, retrieval and memory, the LangGraph workflow and MCP tools, the first Streamlit app and deployment, red teaming, the release gate and the discharge-paper reader |
+| **Darshan Patil** | Data compliance research (HIPAA, the FTC Health Breach Notification Rule, state laws) and risks, a retrieval experiment, and the business case |
+
+Northeastern University, Fall 2026.
+
+## Credits
 
 Data: synthetic patients from [Synthea](https://synthetichealth.github.io/synthea/); drug labels from
 [openFDA](https://open.fda.gov/) and [DailyMed](https://dailymed.nlm.nih.gov/); drug names from
