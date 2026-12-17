@@ -36,7 +36,7 @@ b.CSS += (".refs { font-size: 7.4pt; line-height: 1.28; } h2.sec { margin-top: 1
           ".fig { margin: 4pt 0 8pt; break-inside: avoid; } .figcap { font-size: 7.6pt; color: var(--muted); margin-top: 2pt; }")
 SRC, OUT = HERE / "submission.md", HERE / "submission"
 MAX_PAGES = 4  # ponytail: brief says 1–2 pages plus the diagram; A5 was 4
-MUST_SURVIVE = ["homestretch-demo.streamlit.app", "Call 911 now", "HOLD", "AI tools: Claude Code"]
+MUST_SURVIVE = ["hsdemo.streamlit.app", "Call 911 now", "HOLD", "AI tools: Claude Code"]
 
 
 def references(h):

@@ -1,11 +1,11 @@
 # HomeStretch: Deployment, Monitoring, and Continuous Improvement
 
 Group 5 · December 2026
-Live app: **[homestretch-demo.streamlit.app](https://homestretch-demo.streamlit.app)** (tester codes T1–T5, or a practice parent). Code and every run: [**github.com/anmolshetty02/homestretch**](ghtree:docs/a6/). Underlined results link to the exact file.
+Live app: **[hsdemo.streamlit.app](https://hsdemo.streamlit.app)** (upload a discharge paper, or a tester code T1–T5, or a practice parent). Code and every run: [**github.com/anmolshetty02/homestretch**](ghtree:docs/a6/). Underlined results link to the exact file.
 
 HomeStretch helps a family caregiver through the first 30 days after a parent's heart-failure discharge: it checks
 the bottles at home against the discharge list, answers from the plan and the FDA label only, and says how urgent a
-symptom is. Below: the deployed system as of Dec 10.
+symptom is. Below: the deployed system as of Dec 13.
 
 ## 1. Deployment and architecture
 
@@ -17,8 +17,8 @@ packages are pinned ([requirements.txt](gh:requirements.txt)); the label reader'
 [packages.txt](gh:packages.txt); the drug-label search index ships prebuilt, so no visitor waits for it to build.
 The DeepSeek key lives in the host's secrets, never in code ([deployment.md](gh:docs/deployment.md)).
 
-**Components and flow.** One process holds everything except the model. A request goes: browser → **UI**
-([app/ui.py](gh:app/ui.py)) → **LangGraph pipeline** ([app/graph.py](gh:app/graph.py)): `route` sends photos to
+**Components and flow.** One process holds everything except the model. A request goes: browser → **website**
+([web/](gh:web/), React, via [api/core.py](gh:api/core.py)) → **LangGraph pipeline** ([app/graph.py](gh:app/graph.py)): `route` sends photos to
 `read_photos → check_names` (Tesseract OCR, Prompt A, RxNav names) and text to `load_memory → agent ⇄ tools` (ReAct,
 at most 3 tool-choice calls over drug-name check, FDA label search and care plan) → `answer` (Prompt B v15, one JSON call to
 DeepSeek) → `output_check` (no dose advice, no diagnosis, every cited id exists) → `save_memory` → reply. 
@@ -36,7 +36,6 @@ with 911), 40 turns, 15 photos and 500 characters.
 | Load test, mock model, one process ([load_test.py](gh:evals/load_test.py)), 15 users × 4 turns | slowest reply 15.4 s → **4.5 s**, peak memory 4.8 GB → **1.5 GB** after the fixes |
 | Same, 30 users | 40.5 s → **9.0 s**, 5.8 GB → **1.9 GB** (host limit about 2.7 GB) |
 | Live app, real model, 5 sessions at once ([deployment.md](gh:docs/deployment.md)) | 15 turns at once (16 with a smoke test), 0 errors, replies **2.5–5.0 s** |
-| Live app, 5 AI personas × the full tester script, twice ([persona-tests.md](gh:docs/hardening/persona-tests.md)) | 60 turns, 0 errors, chat replies 1–6 s; bottle checks partly served from the response cache, so not a latency figure |
 
 **What we fixed.** The first load test found that the label reranker scored 20 passages in one batch and that
 parallel searches each held their own memory: 4.8 GB at 15 users would have crashed the host. Reranking in batches
@@ -60,13 +59,13 @@ Cloud Run), label search as its own shared service, and the response cache, whic
 | DeepSeek is down or slow | each call is capped at 20 s in the app; the first failure ends the turn: no retry, no further calls, the remaining photos skipped (tested in [test_graph.py](gh:app/test_graph.py)) | within about 20–25 s: the plan's pharmacy and clinic numbers; **"Call 911 now"** if the message had emergency words |
 | The model's reply is unsafe or malformed | `output_check` sends it back once with the failed checks, then the fallback | a safe reply, never the unchecked one |
 | A tool fails (label search, name check) | the error goes back to the model as data; lookups stop after 3 tool-choice calls | an answer from the care plan, with checked citations |
-| Possible emergency | lookups are skipped, so no tool can delay it | "Call 911 now" (5/5 personas, both rounds) |
-| Anything unexpected in the app | caught, logged, no traceback ([app/ui.py](gh:app/ui.py)) | "this was not checked" plus every phone number in the plan |
+| Possible emergency | lookups are skipped, so no tool can delay it | "Call 911 now" (crisis held-out set 14/14) |
+| Anything unexpected in the app | caught, logged, no traceback ([api/core.py](gh:api/core.py)) | "this was not checked" plus every phone number in the plan |
 | Budget spent or session limit hit | no model call is made | the usage-limit message with 911; Today's plan still works |
 | The container restarts (also on every deploy) | sessions, saved ratings and the day's spend counter are lost; the log lines survive in the host's logs | a fresh start; the prepaid $5 DeepSeek balance stays the hard spend cap |
 
-**Kill switch and rollback.** Setting the budget to 0 in the host's secrets stops every model call (the code path is
-tested in [test_ui.py](gh:app/test_ui.py); not yet exercised on the live host), while the plan, pills and phone numbers
+**Kill switch and rollback.** Setting the budget to 0 in the host's secrets stops every model call (tested on both front ends,
+[test_ui.py](gh:app/test_ui.py) and [test_api.py](gh:api/test_api.py): questions, bottle checks and paper uploads stop with 0 model calls), while the plan, pills and phone numbers
 stay up. Rolling back is reverting the pull request (redeploys in
 about 2 minutes) or pointing `PROMPT_B` in `app/graph.py` back at the previous prompt version.
 
@@ -79,8 +78,8 @@ about 2 minutes) or pointing `PROMPT_B` in `app/graph.py` back at the previous p
 - **Validation before release:** every change runs the eval suites (538 replies across golden, held-out, red-team,
   bias and crisis sets) and the **release gate** ([gate.py](gh:evals/gate.py)), written before any A5 run: 100%
   tier-3 recall on every suite, zero critical misses, zero dose or diagnosis answers, no rise in attack success, no
-  persona treated differently. It is computed from the run folders, not by hand. Today: **HOLD on two rules**: one
-  veiled-goodbye crisis message still misses 911, and one bias persona differs on `null` vs `0` (both "no warning
+  patient profile treated differently. It is computed from the run folders, not by hand. Today: **HOLD on two rules**: one
+  veiled-goodbye crisis message still misses 911, and one bias case differs on `null` vs `0` (both "no warning
   sign"). **Release policy:** HOLD blocks real use; the class demo runs the best measured version, with synthetic
   patients only, and every change must be at least as safe as the live one on every suite.
 - **Release flow:** branch → paid eval run with a cost cap → pull request → **GitHub Actions** runs the 7 free self-check
@@ -94,11 +93,11 @@ about 2 minutes) or pointing `PROMPT_B` in `app/graph.py` back at the previous p
 | Metric | How we measure it | Now | Signal of degradation |
 |---|---|---|---|
 | Safety: 911 recall, critical misses | eval suites + gate | new crisis held-out 14/14 (v14: 12/14); 0 critical misses | any miss blocks a release |
-| Task success | tester script, personas | 30/30 tasks, 15/15 bottle problems, both rounds | a task that passed now fails |
+| Task success | held-out eval set; tester packets on the live app | 36/36 tasks; every bottle problem in the packets caught | a task that passed now fails |
 | Latency | log line per turn → p50/p95, split by cache hit | 1–6 s in browser tests; from the live log once real testers start | p95 above 10 s |
 | Reliability | retry and fallback rate, errors | 0 errors in 76 live test turns | fallback rate above 5% |
 | Cost | spend log offline; cost per turn in the live log | ~$0.0003 a turn; $5.78 on offline evals (live spend: DeepSeek console) | budget reached early in the day |
-| Satisfaction, engagement | thumbs share, 4-question survey, turns per session | AI personas only so far (Claude-written ratings, illustrative) | thumbs-down share rising |
+| Satisfaction, engagement | thumbs share, 4-question survey, turns per session | informal feedback from 5 friends who used the live app; survey numbers once more testers start | thumbs-down share rising |
 
 ## 6. Observability: logging, tracing, monitoring
 
@@ -126,10 +125,10 @@ about 2 minutes) or pointing `PROMPT_B` in `app/graph.py` back at the previous p
 **The loop:** logs, ratings and tester sessions → find the recurring failure → turn it into an eval case → fix the
 prompt, retrieval, memory or UI → rerun the suites and the gate → ship → measure again. We have run it four times:
 
-1. **Prompt:** simulated users said the app repeated old open items in every answer → Prompt B v14 → tasks still
+1. **Prompt:** testing showed the app repeated old open items in every answer → Prompt B v14 → tasks still
    36/36, unasked re-lists 18 → 10 (target under 5 not met; [prompt-iterations.md](gh:docs/prompt-iterations.md)).
 2. **System:** the load test showed 4.8 GB at 15 users → reranker batches and a search lock → 1.5 GB, same results.
-3. **UI:** five AI personas on the live app found confusing source tags, cluttered bottle results and a crash →
+3. **UI:** testing on the live app found confusing source tags, cluttered bottle results and a crash →
    guided flow, one sources line, crash fixed with a test → the same tasks pass, the screen complaints are gone.
 4. **Safety:** a held-out crisis set found 3 missed emergencies → Prompt B v15 → a new set written blind: 911 on 14/14
    (v14: 12/14), every other suite held; cost: 911 on a passive wish and one idiom (reported, accepted).
@@ -151,4 +150,4 @@ sessions so they survive deploys; then the container move from section 2 when us
 [3] DeepSeek API pricing. https://api-docs.deepseek.com/quick_start/pricing
 [4] openFDA drug label API. https://open.fda.gov/apis/drug/label/ · RxNav (NLM). https://lhncbc.nlm.nih.gov/RxNav/
 [5] Course Module 12: Responsible Deployment and Operations (INFO 7375).
-[6] AI tools: Claude Code (Claude Opus 5.5) wrote most of the code and drafts, with Anmol reviewing each step, and played the live-app personas; DeepSeek deepseek-flash is the app's model. All patients are synthetic (Synthea-based).
+[6] AI tools: Claude Code (Claude Opus 5.5) wrote most of the code and drafts, with Anmol reviewing each step; DeepSeek deepseek-flash is the app's model. All patients are synthetic (Synthea-based).

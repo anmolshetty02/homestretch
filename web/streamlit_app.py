@@ -27,8 +27,9 @@ BUILD = ROOT / "web" / "streamlit-build"
 
 
 @st.cache_resource
-def site():
-    """Register the website once per server process."""
+def site(stamp):
+    """Register the website once per bundle version. stamp is the bundle's last change time: a deploy that updates the
+    bundle gets the new one without rebooting the app (once the cache held the old bundle until a reboot)."""
     return st.components.v2.component("homestretch", js=(BUILD / "homestretch.js").read_text(),
                                       css=(BUILD / "homestretch.css").read_text(), isolate_styles=False)
 
@@ -46,7 +47,7 @@ ss.setdefault("hs_answers", {})   # request id -> answer, the last few only
 ss.setdefault("hs_sessions", set())  # HomeStretch sessions this browser started; no other session can be used
 ss.setdefault("hs_uploads", set())   # plans this browser uploaded; only these can be confirmed here
 
-result = site()(key="homestretch", data={"responses": ss.hs_answers}, on_req_change=lambda: None)
+result = site(max((BUILD / f).stat().st_mtime for f in ("homestretch.js", "homestretch.css")))(key="homestretch", data={"responses": ss.hs_answers}, on_req_change=lambda: None)
 req = result.req
 
 if isinstance(req, dict) and isinstance(req.get("id"), str) and req["id"][:40] not in ss.hs_answers:

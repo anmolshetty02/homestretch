@@ -8,7 +8,7 @@ digraph A6 {
   subgraph cluster_cloud {
     label="Streamlit Community Cloud  (one container, 1 process, ~2.7 GB)"; fontname="Helvetica-Bold"; fontsize=10;
     style="rounded,dashed"; color="#0F5257";
-    ui [label="UI  app/ui.py\nwelcome → bottles → today → ask\npublic mode: daily $ budget,\n40 turns · 15 photos · 500 chars", fillcolor="#D9E7E6"];
+    ui [label="Website  web/ (React) + api/core.py\nupload paper → check → bottles → today → ask\npublic mode: daily $ budget,\n40 turns · 15 photos · 500 chars", fillcolor="#D9E7E6"];
     subgraph cluster_graph {
       label="LangGraph pipeline  app/graph.py"; fontname="Helvetica"; fontsize=9.5; style="rounded"; color="#9FB3B4";
       route [label="route"];
