@@ -22,25 +22,25 @@
 <!-- user -->
 <g id="node1" class="node">
 <title>user</title>
-<path fill="#fff4e0" stroke="#e7a33e" d="M461,-674.62C461,-674.62 397,-674.62 397,-674.62 391,-674.62 385,-668.62 385,-662.62 385,-662.62 385,-650.62 385,-650.62 385,-644.62 391,-638.62 397,-638.62 397,-638.62 461,-638.62 461,-638.62 467,-638.62 473,-644.62 473,-650.62 473,-650.62 473,-662.62 473,-662.62 473,-668.62 467,-674.62 461,-674.62"/>
-<text xml:space="preserve" text-anchor="middle" x="429" y="-658.38" font-family="Helvetica,sans-Serif" font-size="10.00">Caregiver</text>
-<text xml:space="preserve" text-anchor="middle" x="429" y="-647.12" font-family="Helvetica,sans-Serif" font-size="10.00">(browser, phone)</text>
+<path fill="#fff4e0" stroke="#e7a33e" d="M432,-674.62C432,-674.62 368,-674.62 368,-674.62 362,-674.62 356,-668.62 356,-662.62 356,-662.62 356,-650.62 356,-650.62 356,-644.62 362,-638.62 368,-638.62 368,-638.62 432,-638.62 432,-638.62 438,-638.62 444,-644.62 444,-650.62 444,-650.62 444,-662.62 444,-662.62 444,-668.62 438,-674.62 432,-674.62"/>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-658.38" font-family="Helvetica,sans-Serif" font-size="10.00">Caregiver</text>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-647.12" font-family="Helvetica,sans-Serif" font-size="10.00">(browser, phone)</text>
 </g>
 <!-- ui -->
 <g id="node2" class="node">
 <title>ui</title>
-<path fill="#d9e7e6" stroke="#9fb3b4" d="M502.62,-582.38C502.62,-582.38 355.38,-582.38 355.38,-582.38 349.38,-582.38 343.38,-576.38 343.38,-570.38 343.38,-570.38 343.38,-539.88 343.38,-539.88 343.38,-533.88 349.38,-527.88 355.38,-527.88 355.38,-527.88 502.62,-527.88 502.62,-527.88 508.62,-527.88 514.62,-533.88 514.62,-539.88 514.62,-539.88 514.62,-570.38 514.62,-570.38 514.62,-576.38 508.62,-582.38 502.62,-582.38"/>
-<text xml:space="preserve" text-anchor="middle" x="429" y="-568.88" font-family="Helvetica,sans-Serif" font-size="10.00">UI &#160;app/ui.py</text>
-<text xml:space="preserve" text-anchor="middle" x="429" y="-557.62" font-family="Helvetica,sans-Serif" font-size="10.00">welcome → bottles → today → ask</text>
-<text xml:space="preserve" text-anchor="middle" x="429" y="-544.88" font-family="Helvetica,sans-Serif" font-size="10.00">public mode: daily $ budget,</text>
-<text xml:space="preserve" text-anchor="middle" x="429" y="-533.62" font-family="Helvetica,sans-Serif" font-size="10.00">40 turns · 15 photos · 500 chars</text>
+<path fill="#d9e7e6" stroke="#9fb3b4" d="M502.88,-582.38C502.88,-582.38 297.12,-582.38 297.12,-582.38 291.12,-582.38 285.12,-576.38 285.12,-570.38 285.12,-570.38 285.12,-539.88 285.12,-539.88 285.12,-533.88 291.12,-527.88 297.12,-527.88 297.12,-527.88 502.88,-527.88 502.88,-527.88 508.88,-527.88 514.88,-533.88 514.88,-539.88 514.88,-539.88 514.88,-570.38 514.88,-570.38 514.88,-576.38 508.88,-582.38 502.88,-582.38"/>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-568.88" font-family="Helvetica,sans-Serif" font-size="10.00">Website &#160;web/ (React) + api/core.py</text>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-557.62" font-family="Helvetica,sans-Serif" font-size="10.00">upload paper → check → bottles → today → ask</text>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-544.88" font-family="Helvetica,sans-Serif" font-size="10.00">public mode: daily $ budget,</text>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-533.62" font-family="Helvetica,sans-Serif" font-size="10.00">40 turns · 15 photos · 500 chars</text>
 </g>
 <!-- user&#45;&gt;ui -->
 <g id="edge1" class="edge">
 <title>user&#45;&gt;ui</title>
-<path fill="none" stroke="#5b6b6d" d="M429,-638.29C429,-624.97 429,-606.14 429,-589.88"/>
-<polygon fill="#5b6b6d" stroke="#5b6b6d" points="431.1,-590.12 429,-584.12 426.9,-590.12 431.1,-590.12"/>
-<text xml:space="preserve" text-anchor="middle" x="443.25" y="-618.55" font-family="Helvetica,sans-Serif" font-size="8.50">HTTPS</text>
+<path fill="none" stroke="#5b6b6d" d="M400,-638.29C400,-624.97 400,-606.14 400,-589.88"/>
+<polygon fill="#5b6b6d" stroke="#5b6b6d" points="402.1,-590.12 400,-584.12 397.9,-590.12 402.1,-590.12"/>
+<text xml:space="preserve" text-anchor="middle" x="414.25" y="-618.55" font-family="Helvetica,sans-Serif" font-size="8.50">HTTPS</text>
 </g>
 <!-- route -->
 <g id="node3" class="node">
@@ -51,22 +51,22 @@
 <!-- ui&#45;&gt;route -->
 <g id="edge2" class="edge">
 <title>ui&#45;&gt;route</title>
-<path fill="none" stroke="#5b6b6d" d="M342.97,-543.16C312.6,-536.28 279.45,-525.08 253,-506.88 245.68,-501.84 239.47,-494.49 234.56,-487.31"/>
-<polygon fill="#5b6b6d" stroke="#5b6b6d" points="236.58,-486.56 231.57,-482.64 233.04,-488.82 236.58,-486.56"/>
+<path fill="none" stroke="#5b6b6d" d="M290.23,-527.52C277.05,-521.86 264.29,-515.06 253,-506.88 246.07,-501.85 240.07,-494.8 235.24,-487.87"/>
+<polygon fill="#5b6b6d" stroke="#5b6b6d" points="237.01,-486.75 231.97,-482.87 233.5,-489.04 237.01,-486.75"/>
 </g>
 <!-- logs -->
 <g id="node12" class="node">
 <title>logs</title>
-<path fill="#f2f2f2" stroke="#9fb3b4" d="M492.75,-484C492.75,-484 385.25,-484 385.25,-484 379.25,-484 373.25,-478 373.25,-472 373.25,-472 373.25,-454.25 373.25,-454.25 373.25,-448.25 379.25,-442.25 385.25,-442.25 385.25,-442.25 492.75,-442.25 492.75,-442.25 498.75,-442.25 504.75,-448.25 504.75,-454.25 504.75,-454.25 504.75,-472 504.75,-472 504.75,-478 498.75,-484 492.75,-484"/>
-<text xml:space="preserve" text-anchor="middle" x="439" y="-470.5" font-family="Helvetica,sans-Serif" font-size="10.00">JSON log line per turn</text>
-<text xml:space="preserve" text-anchor="middle" x="439" y="-459.25" font-family="Helvetica,sans-Serif" font-size="10.00">(steps, latency, cost, tier,</text>
-<text xml:space="preserve" text-anchor="middle" x="439" y="-448" font-family="Helvetica,sans-Serif" font-size="10.00">fallback; no message text)</text>
+<path fill="#f2f2f2" stroke="#9fb3b4" d="M478.75,-484C478.75,-484 371.25,-484 371.25,-484 365.25,-484 359.25,-478 359.25,-472 359.25,-472 359.25,-454.25 359.25,-454.25 359.25,-448.25 365.25,-442.25 371.25,-442.25 371.25,-442.25 478.75,-442.25 478.75,-442.25 484.75,-442.25 490.75,-448.25 490.75,-454.25 490.75,-454.25 490.75,-472 490.75,-472 490.75,-478 484.75,-484 478.75,-484"/>
+<text xml:space="preserve" text-anchor="middle" x="425" y="-470.5" font-family="Helvetica,sans-Serif" font-size="10.00">JSON log line per turn</text>
+<text xml:space="preserve" text-anchor="middle" x="425" y="-459.25" font-family="Helvetica,sans-Serif" font-size="10.00">(steps, latency, cost, tier,</text>
+<text xml:space="preserve" text-anchor="middle" x="425" y="-448" font-family="Helvetica,sans-Serif" font-size="10.00">fallback; no message text)</text>
 </g>
 <!-- ui&#45;&gt;logs -->
 <g id="edge15" class="edge">
 <title>ui&#45;&gt;logs</title>
-<path fill="none" stroke="#5b6b6d" stroke-dasharray="1,5" d="M431.95,-527.61C433.2,-516.29 434.67,-503.09 435.94,-491.67"/>
-<polygon fill="#5b6b6d" stroke="#5b6b6d" points="438,-492.16 436.57,-485.96 433.82,-491.69 438,-492.16"/>
+<path fill="none" stroke="#5b6b6d" stroke-dasharray="1,5" d="M407.37,-527.61C410.51,-516.29 414.18,-503.09 417.35,-491.67"/>
+<polygon fill="#5b6b6d" stroke="#5b6b6d" points="419.36,-492.26 418.95,-485.91 415.32,-491.13 419.36,-492.26"/>
 </g>
 <!-- photos -->
 <g id="node4" class="node">
@@ -229,9 +229,9 @@
 <!-- logs&#45;&gt;stats -->
 <g id="edge16" class="edge">
 <title>logs&#45;&gt;stats</title>
-<path fill="none" stroke="#5b6b6d" stroke-dasharray="1,5" d="M482.45,-441.86C501.81,-432.83 524.73,-422.15 544.81,-412.78"/>
-<polygon fill="#5b6b6d" stroke="#5b6b6d" points="545.59,-414.74 550.14,-410.3 543.81,-410.93 545.59,-414.74"/>
-<text xml:space="preserve" text-anchor="middle" x="543.97" y="-422.18" font-family="Helvetica,sans-Serif" font-size="8.50">download</text>
+<path fill="none" stroke="#5b6b6d" stroke-dasharray="1,5" d="M472.35,-441.86C493.63,-432.75 518.86,-421.96 540.88,-412.53"/>
+<polygon fill="#5b6b6d" stroke="#5b6b6d" points="541.52,-414.54 546.21,-410.25 539.87,-410.68 541.52,-414.54"/>
+<text xml:space="preserve" text-anchor="middle" x="537.8" y="-422.18" font-family="Helvetica,sans-Serif" font-size="8.50">download</text>
 </g>
 <!-- github -->
 <g id="node14" class="node">
@@ -245,8 +245,8 @@
 <!-- github&#45;&gt;ui -->
 <g id="edge18" class="edge">
 <title>github&#45;&gt;ui</title>
-<path fill="none" stroke="#5b6b6d" stroke-dasharray="1,5" d="M684.01,-238.75C693.86,-252.66 703,-270.43 703,-288.5 703,-464.12 703,-464.12 703,-464.12 703,-503.13 601.52,-527.99 522.07,-541.48"/>
-<polygon fill="#5b6b6d" stroke="#5b6b6d" points="522.01,-539.36 516.44,-542.42 522.7,-543.5 522.01,-539.36"/>
+<path fill="none" stroke="#5b6b6d" stroke-dasharray="1,5" d="M684.01,-238.75C693.86,-252.66 703,-270.43 703,-288.5 703,-464.12 703,-464.12 703,-464.12 703,-503.78 606.41,-527.35 522.3,-540.35"/>
+<polygon fill="#5b6b6d" stroke="#5b6b6d" points="522.1,-538.26 516.48,-541.23 522.73,-542.41 522.1,-538.26"/>
 <text xml:space="preserve" text-anchor="middle" x="715.38" y="-384.8" font-family="Helvetica,sans-Serif" font-size="8.50">deploy</text>
 </g>
 <!-- evals -->

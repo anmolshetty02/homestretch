@@ -149,6 +149,19 @@ _body, _cites = core.cited(_sid, "Her plan says not to take Aleve [avoid-1]. Cal
 assert _body == "Her plan says not to take Aleve¹. Call the clinic¹." and len(_cites) == 1, (_body, _cites)
 assert _cites[0]["kind"] == "plan" and "naproxen (Aleve)" in _cites[0]["lines"][0]["text"], _cites[0]["lines"]
 assert sum(l["cited"] for sec in _cites[0]["plan"] for l in sec["lines"]) == 2, "both cited lines marked in the plan"
+# kill switch: budget 0 in public mode stops every model call (ask, bottles, paper upload), the plan stays usable
+_saved = core.PUBLIC, core.DAILY_BUDGET_USD
+core.PUBLIC, core.DAILY_BUDGET_USD = True, 0.0
+_ks = core.start(patient="testers/t05")
+assert core.ask(_ks["session"], "Can she take Aleve?")["kind"] == "limit"
+assert core.bottles(_ks["session"], [0], [])["kind"] == "limit"
+try:
+    core.upload_plan([pdf])
+    raise AssertionError("upload must stop at the budget")
+except core.HSError as e:
+    assert e.status == 429, e.status
+assert _ks["plan"]["contacts"], "phone numbers still come with the plan"
+core.PUBLIC, core.DAILY_BUDGET_USD = _saved
 # pronouns come from the file, "they" when it has none; dates follow the real calendar
 from datetime import datetime as _dt  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
